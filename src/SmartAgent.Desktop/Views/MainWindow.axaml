@@ -1,22 +1,108 @@
+
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:SmartAgent.Desktop.ViewModels"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="SmartAgent.Desktop.Views.MainWindow"
-        x:DataType="vm:MainViewModel"
-        Icon="/Assets/avalonia-logo.ico"
-        Title="SmartAgent.Desktop">
+        x:DataType="vm:MainWindowViewModel"
+        Title="SmartAgent"
+        Width="950"
+        Height="680"
+        MinWidth="650"
+        MinHeight="500"
+        WindowStartupLocation="CenterScreen">
 
-    <Design.DataContext>
-        <!-- This only sets the DataContext for the previewer in an IDE,
-             to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
-        <vm:MainViewModel />
-    </Design.DataContext>
+    <Grid Margin="24"
+          RowDefinitions="Auto,Auto,Auto,Auto,*,Auto"
+          RowSpacing="14">
 
-    <TextBox Text="{Binding Greeting}"
-             HorizontalAlignment="Center"
-             VerticalAlignment="Center" />
+        <!-- Заголовок -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="4">
+                <TextBlock Text="SmartAgent"
+                           FontSize="26"
+                           FontWeight="Bold" />
 
+                <TextBlock Text="Локальне керування комп'ютером"
+                           Foreground="Gray" />
+            </StackPanel>
+
+            <Border Grid.Column="1"
+                    Background="#203F35"
+                    CornerRadius="8"
+                    Padding="12,6"
+                    VerticalAlignment="Center">
+                <TextBlock Text="{Binding ShellName}"
+                           Foreground="LightGreen"/>
+            </Border>
+        </Grid>
+
+        <!-- Робочий каталог -->
+        <StackPanel Grid.Row="1" Spacing="6">
+            <TextBlock Text="Робочий каталог"
+                       FontWeight="SemiBold"/>
+
+            <TextBox Text="{Binding WorkingDirectory, Mode=TwoWay}"
+                     PlaceholderText="Шлях до робочого каталогу"/>
+        </StackPanel>
+
+        <!-- Введення команди -->
+        <StackPanel Grid.Row="2" Spacing="6">
+            <TextBlock Text="Команда"
+                       FontWeight="SemiBold"/>
+
+            <TextBox Text="{Binding CommandText, Mode=TwoWay}"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     Height="100"
+                     PlaceholderText="Введіть команду PowerShell або Bash..."/>
+        </StackPanel>
+
+        <!-- Кнопки -->
+        <StackPanel Grid.Row="3"
+                    Orientation="Horizontal"
+                    Spacing="10">
+
+            <Button Content="Виконати"
+                    Command="{Binding RunCommand}"
+                    Padding="20,10"/>
+
+            <Button Content="Зупинити"
+                    Command="{Binding CancelCommand}"
+                    Padding="20,10"/>
+
+            <Button Content="Очистити вивід"
+                    Command="{Binding ClearOutputCommand}"
+                    Padding="20,10"/>
+        </StackPanel>
+
+        <!-- Результат -->
+        <Grid Grid.Row="4"
+              RowDefinitions="Auto,*"
+              RowSpacing="8">
+
+            <TextBlock Grid.Row="0"
+                       Text="Результат виконання"
+                       FontWeight="SemiBold"/>
+
+            <TextBox Grid.Row="1"
+                     Text="{Binding OutputText}"
+                     AcceptsReturn="True"
+                     IsReadOnly="True"
+                     TextWrapping="NoWrap"
+                     FontFamily="Consolas,DejaVu Sans Mono"
+                     FontSize="13"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+        </Grid>
+
+        <!-- Статус -->
+        <Border Grid.Row="5"
+                BorderBrush="Gray"
+                BorderThickness="0,1,0,0"
+                Padding="0,12,0,0">
+
+            <TextBlock Text="{Binding StatusText}"
+                       Foreground="Gray"/>
+        </Border>
+    </Grid>
 </Window>
