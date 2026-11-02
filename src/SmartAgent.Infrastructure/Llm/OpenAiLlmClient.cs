@@ -127,6 +127,47 @@ public sealed class OpenAiLlmClient : ILlmClient
                 jsonSchemaIsStrict: true)
     };
 
+
+    string? traceId = null;
+
+    if (LlmTraceWriter.Enabled)
+    {
+      traceId =
+          $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_" +
+          Guid.NewGuid().ToString("N");
+
+      await LlmTraceWriter.WriteAsync(
+          traceId,
+          "request",
+          new
+          {
+            model = Environment.GetEnvironmentVariable(
+                  "SMARTAGENT_MODEL") ?? DefaultModel,
+
+            messages = new[]
+              {
+                new
+                {
+                    role = "system",
+                    content = SystemPrompt
+                },
+                new
+                {
+                    role = "user",
+                    content = contextJson
+                }
+              },
+
+            parsedContext =
+                  JsonSerializer.Deserialize<JsonElement>(contextJson),
+
+            responseSchema =
+                  JsonSerializer.Deserialize<JsonElement>(ActionSchema)
+          },
+          cancellationToken);
+    }
+
+
     var response = await _client.Value.CompleteChatAsync(
         messages,
         options,
@@ -178,6 +219,21 @@ public sealed class OpenAiLlmClient : ILlmClient
     {
       throw new InvalidOperationException(
           "LLM returned an empty message.");
+    }
+
+    if (traceId is not null)
+    {
+      await LlmTraceWriter.WriteAsync(
+          traceId,
+          "parsed",
+          new
+          {
+            actionType = type,
+            command,
+            explanation,
+            message
+          },
+          cancellationToken);
     }
 
     return new AgentDecision(
