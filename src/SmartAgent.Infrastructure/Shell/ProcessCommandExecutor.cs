@@ -29,7 +29,16 @@ public sealed class ProcessCommandExecutor : ICommandExecutor
       shell = "powershell.exe";
       commandArgument = "-Command";
 
-      finalCommandText = $"[Console]::InputEncoding = [System.Text.Encoding]::UTF8; [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; {command.Text}";
+      finalCommandText = $"[Console]::InputEncoding = [System.Text.Encoding]::UTF8; " +
+                          "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " +
+                          "$PSDefaultParameterValues = @{" +
+                            "'Get-Content:Encoding'='utf8';" +
+                            "'Out-File:Encoding'='utf8';" +
+                            "'Set-Content:Encoding'='utf8';" +
+                            "'Export-Csv:Encoding'='utf8';" +
+                            "'Import-Csv:Encoding'='utf8'" +
+                          "}; " +
+                          command.Text;
     }
     else if (OperatingSystem.IsLinux())
     {
