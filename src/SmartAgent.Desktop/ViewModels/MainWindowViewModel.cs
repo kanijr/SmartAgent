@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SmartAgent.Core.Agent;
 using SmartAgent.Core.Execution;
 using SmartAgent.Core.Interfaces;
 
@@ -14,6 +15,7 @@ namespace SmartAgent.Desktop.ViewModels;
 public partial class MainWindowViewModel : ViewModelBase
 {
   private readonly ICommandExecutor _executor;
+  private readonly ILlmClient _llmClient;
   private CancellationTokenSource? _commandCts;
 
   [ObservableProperty]
@@ -33,14 +35,25 @@ public partial class MainWindowViewModel : ViewModelBase
   [ObservableProperty]
   [NotifyCanExecuteChangedFor(nameof(RunCommand))]
   [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+  [NotifyCanExecuteChangedFor(nameof(PlanTaskCommand))]
+  [NotifyCanExecuteChangedFor(nameof(UseProposedCommandCommand))]
   private bool isRunning;
+
+  [ObservableProperty]
+  [NotifyCanExecuteChangedFor(nameof(PlanTaskCommand))]
+  private string taskText = "";
+
+  [ObservableProperty]
+  [NotifyCanExecuteChangedFor(nameof(UseProposedCommandCommand))]
+  private string proposedCommand = "";
 
   public string ShellName { get; } =
       OperatingSystem.IsWindows() ? "PowerShell" : "Bash";
 
-  public MainWindowViewModel(ICommandExecutor executor)
+  public MainWindowViewModel(ICommandExecutor executor, ILlmClient llmClient)
   {
     _executor = executor;
+    _llmClient = llmClient;
   }
 
   private bool CanRun()
@@ -51,6 +64,101 @@ public partial class MainWindowViewModel : ViewModelBase
   }
 
   private bool CanCancel() => IsRunning;
+
+  private bool CanPlan()
+  {
+    return !IsRunning
+        && !string.IsNullOrWhiteSpace(TaskText)
+        && !string.IsNullOrWhiteSpace(WorkingDirectory);
+  }
+
+  [RelayCommand(CanExecute = nameof(CanPlan))]
+  private async Task PlanTaskAsync()
+  {
+    if (!Directory.Exists(WorkingDirectory))
+    {
+      StatusText = "Робочий каталог не існує.";
+      return;
+    }
+
+    using var cts = new CancellationTokenSource();
+    _commandCts = cts;
+
+    IsRunning = true;
+    ProposedCommand = "";
+
+    StatusText = "Очікування відповіді LLM...";
+    OutputText = "Аналіз завдання...";
+
+    try
+    {
+      var request = new AgentRequest(
+          UserTask: TaskText,
+          System: SystemContext.Detect(WorkingDirectory),
+          History: Array.Empty<AgentStep>());
+
+      var decision = await _llmClient.GetNextActionAsync(
+          request,
+          cts.Token);
+
+      switch (decision.Type)
+      {
+        case AgentActionType.ExecuteCommand:
+          ProposedCommand = decision.Command;
+
+          OutputText =
+              $"Пояснення:\n{decision.Explanation}\n\n" +
+              $"Запропонована команда:\n{decision.Command}\n\n" +
+              "Команду ще НЕ виконано.";
+
+          StatusText = "LLM запропонувала наступну дію";
+          break;
+
+        case AgentActionType.AskUser:
+          OutputText =
+              $"Пояснення:\n{decision.Explanation}\n\n" +
+              $"Питання:\n{decision.Message}";
+
+          StatusText = "Потрібне уточнення";
+          break;
+
+        case AgentActionType.Finish:
+          OutputText =
+              $"Пояснення:\n{decision.Explanation}\n\n" +
+              $"Відповідь:\n{decision.Message}";
+
+          StatusText = "LLM завершила аналіз";
+          break;
+      }
+    }
+    catch (OperationCanceledException)
+    {
+      StatusText = "Запит до LLM скасовано";
+      OutputText = "[Запит скасовано]";
+    }
+    catch (Exception ex)
+    {
+      StatusText = "Помилка LLM";
+      OutputText = $"[ПОМИЛКА]\n{ex.Message}";
+    }
+    finally
+    {
+      _commandCts = null;
+      IsRunning = false;
+    }
+  }
+
+  private bool CanUseProposedCommand()
+  {
+    return !IsRunning &&
+        !string.IsNullOrWhiteSpace(ProposedCommand);
+  }
+
+  [RelayCommand(CanExecute = nameof(CanUseProposedCommand))]
+  private void UseProposedCommand()
+  {
+    CommandText = ProposedCommand;
+  }
 
   [RelayCommand(CanExecute = nameof(CanRun))]
   private async Task RunAsync()
@@ -140,6 +248,7 @@ public partial class MainWindowViewModel : ViewModelBase
   [RelayCommand]
   private void ClearOutput()
   {
+    ProposedCommand = "";
     OutputText = "";
     StatusText = "Готовий до роботи";
   }

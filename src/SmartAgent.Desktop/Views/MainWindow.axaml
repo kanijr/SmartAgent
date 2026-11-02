@@ -12,7 +12,7 @@
         WindowStartupLocation="CenterScreen">
 
     <Grid Margin="24"
-          RowDefinitions="Auto,Auto,Auto,Auto,*,Auto"
+          RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto"
           RowSpacing="14">
 
         <!-- Заголовок -->
@@ -45,8 +45,30 @@
                      PlaceholderText="Шлях до робочого каталогу"/>
         </StackPanel>
 
-        <!-- Введення команди -->
         <StackPanel Grid.Row="2" Spacing="6">
+            <TextBlock Text="Завдання для AI"
+                       FontWeight="SemiBold"/>
+
+            <Grid ColumnDefinitions="*,Auto"
+                  ColumnSpacing="10">
+
+                <TextBox Grid.Column="0"
+                         Text="{Binding TaskText, Mode=TwoWay}"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         Height="85"
+                         PlaceholderText="Наприклад: перевір, чи встановлений Git..."/>
+
+                <Button Grid.Column="1"
+                        Content="Запропонувати дію"
+                        Command="{Binding PlanTaskCommand}"
+                        VerticalAlignment="Bottom"
+                        Padding="16,10"/>
+            </Grid>
+        </StackPanel>
+
+        <!-- Введення команди -->
+        <StackPanel Grid.Row="3" Spacing="6">
             <TextBlock Text="Команда"
                        FontWeight="SemiBold"/>
 
@@ -58,9 +80,12 @@
         </StackPanel>
 
         <!-- Кнопки -->
-        <StackPanel Grid.Row="3"
+        <StackPanel Grid.Row="4"
                     Orientation="Horizontal"
                     Spacing="10">
+            <Button Content="Взяти команду AI"
+                    Command="{Binding UseProposedCommandCommand}"
+                    Padding="16,10"/>
 
             <Button Content="Виконати"
                     Command="{Binding RunCommand}"
@@ -76,7 +101,7 @@
         </StackPanel>
 
         <!-- Результат -->
-        <Grid Grid.Row="4"
+        <Grid Grid.Row="5"
               RowDefinitions="Auto,*"
               RowSpacing="8">
 
@@ -96,7 +121,7 @@
         </Grid>
 
         <!-- Статус -->
-        <Border Grid.Row="5"
+        <Border Grid.Row="6"
                 BorderBrush="Gray"
                 BorderThickness="0,1,0,0"
                 Padding="0,12,0,0">
