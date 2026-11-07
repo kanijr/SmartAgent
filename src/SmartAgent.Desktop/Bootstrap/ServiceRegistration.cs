@@ -6,6 +6,7 @@ using SmartAgent.Infrastructure.Shell;
 using SmartAgent.Infrastructure.Llm;
 using SmartAgent.Core.Services;
 using SmartAgent.Core.Security;
+using SmartAgent.Infrastructure.Tools;
 
 namespace SmartAgent.Desktop.Bootstrap;
 
@@ -19,6 +20,8 @@ public static class ServiceRegistration
     services.AddSingleton<ILlmClient, OpenAiLlmClient>();
 
     services.AddSingleton<IAgentCommandPolicy, DefaultAgentCommandPolicy>();
+
+    services.AddSingleton<IReadOnlyToolExecutor, ReadOnlyToolExecutor>();
 
     services.AddSingleton<IAgentService, AgentRunner>();
 

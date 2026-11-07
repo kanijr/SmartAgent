@@ -272,7 +272,18 @@ public partial class MainWindowViewModel : ViewModelBase, IAgentInteraction
 
       _pendingApproval = completion;
 
-      ProposedCommand = decision.Command;
+
+      ProposedCommand = decision.Type switch
+      {
+        AgentActionType.ExecuteCommand =>
+            decision.Command,
+
+        AgentActionType.ReadFile =>
+            $"read_file: {decision.Path}",
+
+        _ => $"{decision.Type}: {decision.Path}"
+      };
+
       ApprovalExplanation = decision.Explanation;
       IsAwaitingApproval = true;
 
@@ -280,7 +291,8 @@ public partial class MainWindowViewModel : ViewModelBase, IAgentInteraction
       {
         CommandRisk.Low => "Низький ризик",
         CommandRisk.Elevated => "Можливий підвищений ризик",
-        _ => "Ризик не визначено"
+        CommandRisk.Unknown => "Ризик не визначено",
+        _ => ""
       };
 
       ApprovalReason = review.Reason;
@@ -341,18 +353,42 @@ public partial class MainWindowViewModel : ViewModelBase, IAgentInteraction
               "Аналіз наступної дії...\n";
           break;
 
+
         case AgentProgressKind.ActionProposed:
-          OutputText +=
-              $"Пояснення: {progress.Message}\n" +
-              $"Команда: {progress.Decision?.Command}\n";
-          break;
+          {
+            var decision = progress.Decision;
+
+            string action = decision?.Type switch
+            {
+              AgentActionType.ExecuteCommand =>
+                  decision.Command,
+
+              AgentActionType.InspectDirectory =>
+                  $"inspect_directory({decision.Path})",
+
+              AgentActionType.FileExists =>
+                  $"file_exists({decision.Path})",
+
+              AgentActionType.ReadFile =>
+                  $"read_file({decision.Path})",
+
+              _ => "Unknown action"
+            };
+
+            OutputText +=
+                $"Пояснення: {progress.Message}\n" +
+                $"Дія: {action}\n";
+
+            break;
+          }
+
 
         case AgentProgressKind.CommandCompleted:
           {
             if (progress.Step is null)
               break;
 
-            var result = progress.Step.Result;
+            var result = progress.Step;
 
             if (!string.IsNullOrWhiteSpace(
                 result.StandardOutput))

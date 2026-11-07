@@ -21,6 +21,13 @@ public sealed class OpenAiLlmClient : ILlmClient
     Return exactly ONE action per response:
     - execute_command: propose a shell command or a small,
       coherent sequence of shell operations.
+    - inspect_directory: list entries in a directory.
+      Put the target directory in "path".
+    - file_exists: check whether a file or directory exists.
+      Put the target path in "path".
+    - read_file: read a limited portion of a text file.
+      Put the file path in "path".
+      This operation may require user approval.
     - ask_user: request essential missing information or
       a decision that requires user input.
     - finish: report the final outcome of the task.
@@ -36,6 +43,16 @@ public sealed class OpenAiLlmClient : ILlmClient
       unnecessarily complex commands.
     - Treat the working directory as the starting context.
       If the target is ambiguous, inspect narrowly or ask the user.
+    - Prefer dedicated read-only tools over shell commands
+      when they provide the information you need.
+    - Use execute_command for operations that require a shell
+      or cannot be performed by available dedicated tools.
+    - Read-only tools are scoped to the task's working directory.
+      Do not use shell commands to bypass tool restrictions.
+    - Use short, targeted inspections and avoid retrieving
+      entire files or directory trees without a clear need.
+    - For actions that do not use the shell, set command to "".
+      For actions that do not use a file path, set path to "".
 
     Output efficiency:
     - Minimize command output, not useful information.
@@ -81,9 +98,15 @@ public sealed class OpenAiLlmClient : ILlmClient
               "type": "string",
               "enum": [
                 "execute_command",
+                "inspect_directory",
+                "file_exists",
+                "read_file",
                 "ask_user",
                 "finish"
               ]
+            },
+            "path": {
+              "type": "string"
             },
             "command": {
               "type": "string"
@@ -98,6 +121,7 @@ public sealed class OpenAiLlmClient : ILlmClient
           "required": [
             "type",
             "command",
+            "path",
             "explanation",
             "message"
           ],
@@ -132,27 +156,27 @@ public sealed class OpenAiLlmClient : ILlmClient
       {
         bool isLatest = index == recentSteps.Length - 1;
 
-        bool hasError =
-          step.Result.ExitCode != 0 ||
-          step.Result.TimedOut ||
-          !string.IsNullOrWhiteSpace(step.Result.StandardError);
+        bool hasError = !step.Succeeded;
 
         return new
         {
-          command = Shorten(step.Command, isLatest ? 900 : 450),
-          exitCode = step.Result.ExitCode,
+          type = step.Type.ToString(),
+          action = Shorten(step.Action, isLatest ? 900 : 450),
+
+          succeeded = step.Succeeded,
+          exitCode = step.ExitCode,
 
           stdout = Shorten(
-              step.Result.StandardOutput,
+              step.StandardOutput,
               isLatest ? 1800 : 300),
 
           stderr = Shorten(
-              step.Result.StandardError,
+              step.StandardError,
               isLatest || hasError ? 1400 : 300),
 
-          timedOut = step.Result.TimedOut,
-          outputTruncated = step.Result.OutputTruncated,
-          errorTruncated = step.Result.ErrorTruncated
+          timedOut = step.TimedOut,
+          outputTruncated = step.OutputTruncated,
+          errorTruncated = step.ErrorTruncated
         };
       }).ToArray()
     };
@@ -245,6 +269,7 @@ public sealed class OpenAiLlmClient : ILlmClient
 
     string type = root.GetProperty("type").GetString() ?? "";
     string command = root.GetProperty("command").GetString() ?? "";
+    string path = root.GetProperty("path").GetString() ?? "";
     string explanation =
         root.GetProperty("explanation").GetString() ?? "";
     string message =
@@ -253,25 +278,14 @@ public sealed class OpenAiLlmClient : ILlmClient
     AgentActionType actionType = type switch
     {
       "execute_command" => AgentActionType.ExecuteCommand,
+      "inspect_directory" => AgentActionType.InspectDirectory,
+      "file_exists" => AgentActionType.FileExists,
+      "read_file" => AgentActionType.ReadFile,
       "ask_user" => AgentActionType.AskUser,
       "finish" => AgentActionType.Finish,
       _ => throw new InvalidOperationException(
           $"Unknown action type: {type}")
     };
-
-    if (actionType == AgentActionType.ExecuteCommand &&
-        string.IsNullOrWhiteSpace(command))
-    {
-      throw new InvalidOperationException(
-          "LLM returned an empty command.");
-    }
-
-    if (actionType != AgentActionType.ExecuteCommand &&
-        string.IsNullOrWhiteSpace(message))
-    {
-      throw new InvalidOperationException(
-          "LLM returned an empty message.");
-    }
 
     if (traceId is not null)
     {
@@ -299,11 +313,37 @@ public sealed class OpenAiLlmClient : ILlmClient
           cancellationToken);
     }
 
+
+    if (actionType == AgentActionType.ExecuteCommand &&
+        string.IsNullOrWhiteSpace(command))
+    {
+      throw new InvalidOperationException(
+          "LLM returned an empty command.");
+    }
+
+    if ((actionType == AgentActionType.AskUser ||
+        actionType == AgentActionType.Finish) &&
+        string.IsNullOrWhiteSpace(message))
+    {
+      throw new InvalidOperationException(
+          "LLM returned an empty message.");
+    }
+
+    if (actionType is AgentActionType.ReadFile
+    or AgentActionType.FileExists
+    && string.IsNullOrWhiteSpace(path))
+    {
+      throw new InvalidOperationException(
+          "LLM returned an empty tool path.");
+    }
+
+
     return new AgentDecision(
         actionType,
         command,
         explanation,
-        message);
+        message,
+        path);
   }
 
 

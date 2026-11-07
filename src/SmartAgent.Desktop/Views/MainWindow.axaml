@@ -86,11 +86,11 @@
                     <TextBlock Text="{Binding ApprovalExplanation}"
                                TextWrapping="Wrap"/>
 
-                    <TextBlock Text="{Binding ApprovalRiskText}"
-                               FontWeight="SemiBold"/>
-
                     <TextBlock Text="{Binding ApprovalReason}"
                                TextWrapping="Wrap"/>
+
+                    <TextBlock Text="{Binding ApprovalRiskText}"
+                               FontWeight="SemiBold"/>
 
                     <TextBox Text="{Binding ProposedCommand}"
                              IsReadOnly="True"

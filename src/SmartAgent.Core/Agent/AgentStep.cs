@@ -1,9 +1,15 @@
 
-using SmartAgent.Core.Execution;
-
 namespace SmartAgent.Core.Agent;
 
 public sealed record AgentStep(
-    string Command,
-    CommandExecutionResult Result
+    AgentActionType Type,
+    string Action,
+    string StandardOutput,
+    string StandardError,
+    bool Succeeded,
+    int? ExitCode,
+    TimeSpan Duration,
+    bool TimedOut = false,
+    bool OutputTruncated = false,
+    bool ErrorTruncated = false
 );

@@ -11,18 +11,21 @@ public sealed class AgentRunner : IAgentService
 
   private readonly ILlmClient _llm;
   private readonly ICommandExecutor _executor;
-
   private readonly IAgentCommandPolicy _commandPolicy;
+  private readonly IReadOnlyToolExecutor _tools;
 
   private readonly SemaphoreSlim _runLock = new(1, 1);
 
   public AgentRunner(
       ILlmClient llm,
-      ICommandExecutor executor, IAgentCommandPolicy commandPolicy)
+      ICommandExecutor executor,
+      IAgentCommandPolicy commandPolicy,
+      IReadOnlyToolExecutor tools)
   {
     _llm = llm;
     _executor = executor;
     _commandPolicy = commandPolicy;
+    _tools = tools;
   }
 
   public async Task<AgentRunResult> RunAsync(
@@ -80,15 +83,6 @@ public sealed class AgentRunner : IAgentService
           await _llm.GetNextActionAsync(
               currentRequest,
               cancellationToken);
-      // AgentDecision decision = request.UserTask switch
-      // {
-      //   "1" => new(AgentActionType.ExecuteCommand, "Get-Date", "Перевірка автоматичного виконання", ""),
-      //   "2" => new(AgentActionType.ExecuteCommand, "Get-Location", "Перевірка автоматичного виконання", ""),
-      //   "3" => new(AgentActionType.ExecuteCommand, "Get-ChildItem -Name", "Перевірка вимушення підтвердження", ""),
-      //   "4" => new(AgentActionType.ExecuteCommand, "git --version", "Перевірка вимушення підтвердження", ""),
-      //   "5" => new(AgentActionType.ExecuteCommand, "dotnet build", "Попередження про можливий ризик", ""),
-      //   _ => new(AgentActionType.ExecuteCommand, "dotnet build\b", "Блокування", "")
-      // };
 
       switch (decision.Type)
       {
@@ -147,8 +141,17 @@ public sealed class AgentRunner : IAgentService
                     cancellationToken);
 
             var step = new AgentStep(
-                decision.Command,
-                result);
+                Type: AgentActionType.ExecuteCommand,
+                Action: decision.Command,
+                StandardOutput: result.StandardOutput,
+                StandardError: result.StandardError,
+                Succeeded: result.IsSuccessful,
+                ExitCode: result.ExitCode,
+                Duration: result.Duration,
+                TimedOut: result.TimedOut,
+                OutputTruncated: result.OutputTruncated,
+                ErrorTruncated: result.ErrorTruncated
+            );
 
             history.Add(step);
 
@@ -157,6 +160,81 @@ public sealed class AgentRunner : IAgentService
                     AgentProgressKind.CommandCompleted,
                     number,
                     "Команду виконано.",
+                    decision,
+                    step),
+                cancellationToken);
+
+            break;
+          }
+
+
+        case AgentActionType.InspectDirectory:
+        case AgentActionType.FileExists:
+        case AgentActionType.ReadFile:
+          {
+            string path = string.IsNullOrWhiteSpace(decision.Path)
+                ? "."
+                : decision.Path;
+
+            await interaction.ReportAsync(
+                new AgentProgress(
+                    AgentProgressKind.ActionProposed,
+                    number,
+                    decision.Explanation,
+                    decision),
+                cancellationToken);
+
+            if (decision.Type == AgentActionType.ReadFile)
+            {
+              var review = new CommandReview(
+                  CommandPermission.RequireApproval,
+                  CommandRisk.Unknown,
+                  "Вміст файлу буде передано до зовнішньої LLM.");
+
+              bool approved =
+                  await interaction.ConfirmCommandAsync(
+                      decision,
+                      review,
+                      cancellationToken);
+
+              if (!approved)
+              {
+                return new AgentRunResult(
+                    AgentRunStatus.Rejected,
+                    "Користувач відхилив читання файлу.",
+                    history.ToArray());
+              }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            AgentToolResult result =
+                await _tools.ExecuteAsync(
+                    decision.Type,
+                    path,
+                    request.System.WorkingDirectory,
+                    cancellationToken);
+
+            var step = new AgentStep(
+                Type: decision.Type,
+                Action: $"{decision.Type}({path})",
+                StandardOutput: result.Output,
+                StandardError: result.Error,
+                Succeeded: result.Succeeded,
+                ExitCode: null,
+                Duration: result.Duration,
+                OutputTruncated: result.Truncated
+            );
+
+            history.Add(step);
+
+            await interaction.ReportAsync(
+                new AgentProgress(
+                    AgentProgressKind.CommandCompleted,
+                    number,
+                    result.Succeeded
+                        ? "Інструмент виконано."
+                        : "Помилка виконання інструмента.",
                     decision,
                     step),
                 cancellationToken);
