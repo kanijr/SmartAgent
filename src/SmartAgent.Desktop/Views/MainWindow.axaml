@@ -12,7 +12,7 @@
         WindowStartupLocation="CenterScreen">
 
     <Grid Margin="24"
-          RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto"
+          RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto"
           RowSpacing="14">
 
         <!-- Заголовок -->
@@ -49,7 +49,7 @@
             <TextBlock Text="Завдання для AI"
                        FontWeight="SemiBold"/>
 
-            <Grid ColumnDefinitions="*,Auto"
+            <Grid ColumnDefinitions="*,Auto,Auto"
                   ColumnSpacing="10">
 
                 <TextBox Grid.Column="0"
@@ -60,15 +60,62 @@
                          PlaceholderText="Наприклад: перевір, чи встановлений Git..."/>
 
                 <Button Grid.Column="1"
-                        Content="Запропонувати дію"
-                        Command="{Binding PlanTaskCommand}"
+                        Content="Виконати AI-завдання"
+                        Command="{Binding StartAgentCommand}"
                         VerticalAlignment="Bottom"
                         Padding="16,10"/>
             </Grid>
         </StackPanel>
 
+
+        <!-- Підтвердження запропонованої команди -->
+        <StackPanel Grid.Row="3"
+                    IsVisible="{Binding IsAwaitingApproval}"
+                    Spacing="8">
+
+            <Border Background="#25374A"
+                    CornerRadius="8"
+                    Padding="14">
+
+                <StackPanel Spacing="10">
+
+                    <TextBlock Text="Підтвердження команди AI"
+                               FontWeight="Bold"
+                               FontSize="15"/>
+
+                    <TextBlock Text="{Binding ApprovalExplanation}"
+                               TextWrapping="Wrap"/>
+
+                    <TextBlock Text="{Binding ApprovalRiskText}"
+                               FontWeight="SemiBold"/>
+
+                    <TextBlock Text="{Binding ApprovalReason}"
+                               TextWrapping="Wrap"/>
+
+                    <TextBox Text="{Binding ProposedCommand}"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             MinHeight="55"
+                             MaxHeight="130"/>
+
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="10">
+
+                        <Button Content="Підтвердити"
+                                Command="{Binding ApproveAgentCommand}"/>
+
+                        <Button Content="Відхилити"
+                                Command="{Binding RejectAgentCommand}"/>
+
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+
         <!-- Введення команди -->
-        <StackPanel Grid.Row="3" Spacing="6">
+        <StackPanel Grid.Row="4" Spacing="6">
             <TextBlock Text="Команда"
                        FontWeight="SemiBold"/>
 
@@ -80,13 +127,9 @@
         </StackPanel>
 
         <!-- Кнопки -->
-        <StackPanel Grid.Row="4"
+        <StackPanel Grid.Row="5"
                     Orientation="Horizontal"
                     Spacing="10">
-            <Button Content="Взяти команду AI"
-                    Command="{Binding UseProposedCommandCommand}"
-                    Padding="16,10"/>
-
             <Button Content="Виконати"
                     Command="{Binding RunCommand}"
                     Padding="20,10"/>
@@ -101,7 +144,7 @@
         </StackPanel>
 
         <!-- Результат -->
-        <Grid Grid.Row="5"
+        <Grid Grid.Row="6"
               RowDefinitions="Auto,*"
               RowSpacing="8">
 
@@ -121,7 +164,7 @@
         </Grid>
 
         <!-- Статус -->
-        <Border Grid.Row="6"
+        <Border Grid.Row="7"
                 BorderBrush="Gray"
                 BorderThickness="0,1,0,0"
                 Padding="0,12,0,0">

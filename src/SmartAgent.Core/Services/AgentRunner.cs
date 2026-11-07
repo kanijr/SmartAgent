@@ -1,6 +1,7 @@
 using SmartAgent.Core.Agent;
 using SmartAgent.Core.Execution;
 using SmartAgent.Core.Interfaces;
+using SmartAgent.Core.Security;
 
 namespace SmartAgent.Core.Services;
 
@@ -11,14 +12,17 @@ public sealed class AgentRunner : IAgentService
   private readonly ILlmClient _llm;
   private readonly ICommandExecutor _executor;
 
+  private readonly IAgentCommandPolicy _commandPolicy;
+
   private readonly SemaphoreSlim _runLock = new(1, 1);
 
   public AgentRunner(
       ILlmClient llm,
-      ICommandExecutor executor)
+      ICommandExecutor executor, IAgentCommandPolicy commandPolicy)
   {
     _llm = llm;
     _executor = executor;
+    _commandPolicy = commandPolicy;
   }
 
   public async Task<AgentRunResult> RunAsync(
@@ -76,14 +80,31 @@ public sealed class AgentRunner : IAgentService
           await _llm.GetNextActionAsync(
               currentRequest,
               cancellationToken);
+      // AgentDecision decision = request.UserTask switch
+      // {
+      //   "1" => new(AgentActionType.ExecuteCommand, "Get-Date", "Перевірка автоматичного виконання", ""),
+      //   "2" => new(AgentActionType.ExecuteCommand, "Get-Location", "Перевірка автоматичного виконання", ""),
+      //   "3" => new(AgentActionType.ExecuteCommand, "Get-ChildItem -Name", "Перевірка вимушення підтвердження", ""),
+      //   "4" => new(AgentActionType.ExecuteCommand, "git --version", "Перевірка вимушення підтвердження", ""),
+      //   "5" => new(AgentActionType.ExecuteCommand, "dotnet build", "Попередження про можливий ризик", ""),
+      //   _ => new(AgentActionType.ExecuteCommand, "dotnet build\b", "Блокування", "")
+      // };
 
       switch (decision.Type)
       {
+
         case AgentActionType.ExecuteCommand:
           {
             if (string.IsNullOrWhiteSpace(decision.Command))
               throw new InvalidOperationException(
                   "LLM returned an empty command.");
+
+            var command = new ShellCommand(
+                Text: decision.Command,
+                WorkingDirectory: request.System.WorkingDirectory);
+
+            CommandReview review =
+                _commandPolicy.Evaluate(command);
 
             await interaction.ReportAsync(
                 new AgentProgress(
@@ -93,25 +114,32 @@ public sealed class AgentRunner : IAgentService
                     decision),
                 cancellationToken);
 
-            bool approved =
-                await interaction.ConfirmCommandAsync(
-                    decision,
-                    cancellationToken);
-
-            if (!approved)
+            if (review.Permission == CommandPermission.Deny)
             {
               return new AgentRunResult(
-                  AgentRunStatus.Rejected,
-                  "Користувач відхилив команду.",
+                  AgentRunStatus.Blocked,
+                  $"Команду заблоковано: {review.Reason}",
                   history.ToArray());
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
+            if (review.Permission == CommandPermission.RequireApproval)
+            {
+              bool approved =
+                  await interaction.ConfirmCommandAsync(
+                      decision,
+                      review,
+                      cancellationToken);
 
-            var command = new ShellCommand(
-                Text: decision.Command,
-                WorkingDirectory:
-                    request.System.WorkingDirectory);
+              if (!approved)
+              {
+                return new AgentRunResult(
+                    AgentRunStatus.Rejected,
+                    "Користувач відхилив команду.",
+                    history.ToArray());
+              }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             CommandExecutionResult result =
                 await _executor.ExecuteAsync(
@@ -135,6 +163,7 @@ public sealed class AgentRunner : IAgentService
 
             break;
           }
+
 
         case AgentActionType.AskUser:
           return new AgentRunResult(

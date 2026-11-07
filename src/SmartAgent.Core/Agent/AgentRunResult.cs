@@ -6,6 +6,7 @@ public enum AgentRunStatus
   Completed,
   NeedsUserInput,
   Rejected,
+  Blocked,
   StepLimitReached
 }
 

@@ -4,6 +4,8 @@ using SmartAgent.Core.Interfaces;
 using SmartAgent.Desktop.ViewModels;
 using SmartAgent.Infrastructure.Shell;
 using SmartAgent.Infrastructure.Llm;
+using SmartAgent.Core.Services;
+using SmartAgent.Core.Security;
 
 namespace SmartAgent.Desktop.Bootstrap;
 
@@ -15,6 +17,10 @@ public static class ServiceRegistration
     services.AddSingleton<ICommandExecutor,
         ProcessCommandExecutor>();
     services.AddSingleton<ILlmClient, OpenAiLlmClient>();
+
+    services.AddSingleton<IAgentCommandPolicy, DefaultAgentCommandPolicy>();
+
+    services.AddSingleton<IAgentService, AgentRunner>();
 
     services.AddSingleton<MainWindowViewModel>();
 

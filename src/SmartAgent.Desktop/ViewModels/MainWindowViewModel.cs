@@ -9,14 +9,31 @@ using CommunityToolkit.Mvvm.Input;
 using SmartAgent.Core.Agent;
 using SmartAgent.Core.Execution;
 using SmartAgent.Core.Interfaces;
+using Avalonia.Threading;
+using SmartAgent.Core.Security;
 
 namespace SmartAgent.Desktop.ViewModels;
 
-public partial class MainWindowViewModel : ViewModelBase
+public partial class MainWindowViewModel : ViewModelBase, IAgentInteraction
 {
   private readonly ICommandExecutor _executor;
-  private readonly ILlmClient _llmClient;
+  private readonly IAgentService _agentService;
+  private TaskCompletionSource<bool>? _pendingApproval;
   private CancellationTokenSource? _commandCts;
+
+  [ObservableProperty]
+  private string approvalRiskText = "";
+
+  [ObservableProperty]
+  private string approvalReason = "";
+
+  [ObservableProperty]
+  [NotifyCanExecuteChangedFor(nameof(ApproveAgentCommand))]
+  [NotifyCanExecuteChangedFor(nameof(RejectAgentCommand))]
+  private bool isAwaitingApproval;
+
+  [ObservableProperty]
+  private string approvalExplanation = "";
 
   [ObservableProperty]
   [NotifyCanExecuteChangedFor(nameof(RunCommand))]
@@ -24,6 +41,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
   [ObservableProperty]
   [NotifyCanExecuteChangedFor(nameof(RunCommand))]
+  [NotifyCanExecuteChangedFor(nameof(StartAgentCommand))]
   private string workingDirectory = Environment.CurrentDirectory;
 
   [ObservableProperty]
@@ -35,25 +53,25 @@ public partial class MainWindowViewModel : ViewModelBase
   [ObservableProperty]
   [NotifyCanExecuteChangedFor(nameof(RunCommand))]
   [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
-  [NotifyCanExecuteChangedFor(nameof(PlanTaskCommand))]
-  [NotifyCanExecuteChangedFor(nameof(UseProposedCommandCommand))]
+  [NotifyCanExecuteChangedFor(nameof(StartAgentCommand))]
   private bool isRunning;
 
   [ObservableProperty]
-  [NotifyCanExecuteChangedFor(nameof(PlanTaskCommand))]
+  [NotifyCanExecuteChangedFor(nameof(StartAgentCommand))]
   private string taskText = "";
 
   [ObservableProperty]
-  [NotifyCanExecuteChangedFor(nameof(UseProposedCommandCommand))]
   private string proposedCommand = "";
 
   public string ShellName { get; } =
       OperatingSystem.IsWindows() ? "PowerShell" : "Bash";
 
-  public MainWindowViewModel(ICommandExecutor executor, ILlmClient llmClient)
+  public MainWindowViewModel(
+    ICommandExecutor executor,
+    IAgentService agentService)
   {
     _executor = executor;
-    _llmClient = llmClient;
+    _agentService = agentService;
   }
 
   private bool CanRun()
@@ -64,101 +82,6 @@ public partial class MainWindowViewModel : ViewModelBase
   }
 
   private bool CanCancel() => IsRunning;
-
-  private bool CanPlan()
-  {
-    return !IsRunning
-        && !string.IsNullOrWhiteSpace(TaskText)
-        && !string.IsNullOrWhiteSpace(WorkingDirectory);
-  }
-
-  [RelayCommand(CanExecute = nameof(CanPlan))]
-  private async Task PlanTaskAsync()
-  {
-    if (!Directory.Exists(WorkingDirectory))
-    {
-      StatusText = "Робочий каталог не існує.";
-      return;
-    }
-
-    using var cts = new CancellationTokenSource();
-    _commandCts = cts;
-
-    IsRunning = true;
-    ProposedCommand = "";
-
-    StatusText = "Очікування відповіді LLM...";
-    OutputText = "Аналіз завдання...";
-
-    try
-    {
-      var request = new AgentRequest(
-          UserTask: TaskText,
-          System: SystemContext.Detect(WorkingDirectory),
-          History: Array.Empty<AgentStep>());
-
-      var decision = await _llmClient.GetNextActionAsync(
-          request,
-          cts.Token);
-
-      switch (decision.Type)
-      {
-        case AgentActionType.ExecuteCommand:
-          ProposedCommand = decision.Command;
-
-          OutputText =
-              $"Пояснення:\n{decision.Explanation}\n\n" +
-              $"Запропонована команда:\n{decision.Command}\n\n" +
-              "Команду ще НЕ виконано.";
-
-          StatusText = "LLM запропонувала наступну дію";
-          break;
-
-        case AgentActionType.AskUser:
-          OutputText =
-              $"Пояснення:\n{decision.Explanation}\n\n" +
-              $"Питання:\n{decision.Message}";
-
-          StatusText = "Потрібне уточнення";
-          break;
-
-        case AgentActionType.Finish:
-          OutputText =
-              $"Пояснення:\n{decision.Explanation}\n\n" +
-              $"Відповідь:\n{decision.Message}";
-
-          StatusText = "LLM завершила аналіз";
-          break;
-      }
-    }
-    catch (OperationCanceledException)
-    {
-      StatusText = "Запит до LLM скасовано";
-      OutputText = "[Запит скасовано]";
-    }
-    catch (Exception ex)
-    {
-      StatusText = "Помилка LLM";
-      OutputText = $"[ПОМИЛКА]\n{ex.Message}";
-    }
-    finally
-    {
-      _commandCts = null;
-      IsRunning = false;
-    }
-  }
-
-  private bool CanUseProposedCommand()
-  {
-    return !IsRunning &&
-        !string.IsNullOrWhiteSpace(ProposedCommand);
-  }
-
-  [RelayCommand(CanExecute = nameof(CanUseProposedCommand))]
-  private void UseProposedCommand()
-  {
-    CommandText = ProposedCommand;
-  }
 
   [RelayCommand(CanExecute = nameof(CanRun))]
   private async Task RunAsync()
@@ -252,4 +175,215 @@ public partial class MainWindowViewModel : ViewModelBase
     OutputText = "";
     StatusText = "Готовий до роботи";
   }
+
+
+  private bool CanStartAgent()
+  {
+    return !IsRunning
+        && !string.IsNullOrWhiteSpace(TaskText)
+        && !string.IsNullOrWhiteSpace(WorkingDirectory);
+  }
+
+  [RelayCommand(CanExecute = nameof(CanStartAgent))]
+  private async Task StartAgentAsync()
+  {
+    if (!Directory.Exists(WorkingDirectory))
+    {
+      StatusText = "Робочий каталог не існує.";
+      return;
+    }
+
+    using var cts = new CancellationTokenSource();
+    _commandCts = cts;
+
+    IsRunning = true;
+    IsAwaitingApproval = false;
+    ProposedCommand = "";
+
+    string taskText = TaskText;
+    string workingDirectory = WorkingDirectory;
+
+    OutputText = $"Завдання: {taskText}\n\n";
+    StatusText = "AI-агент працює...";
+
+    try
+    {
+      var request = new AgentRequest(
+          UserTask: taskText,
+          System: SystemContext.Detect(workingDirectory),
+          History: Array.Empty<AgentStep>());
+
+      AgentRunResult result =
+          await _agentService.RunAsync(
+              request,
+              this,
+              cts.Token);
+
+      OutputText +=
+          $"\n[ЗАВЕРШЕННЯ]\n{result.Message}\n" +
+          $"Виконано команд: {result.History.Count}\n";
+
+      StatusText = result.Status switch
+      {
+        AgentRunStatus.Completed => "AI-агент завершив завдання",
+
+        AgentRunStatus.NeedsUserInput => "Потрібна відповідь користувача",
+
+        AgentRunStatus.Rejected => "Завдання зупинено після відхилення команди",
+
+        AgentRunStatus.Blocked => "Команду заблоковано політикою безпеки",
+
+        AgentRunStatus.StepLimitReached => "Досягнуто ліміту кроків",
+
+        _ => "Завдання завершено"
+      };
+    }
+    catch (OperationCanceledException)
+    {
+      StatusText = "AI-завдання скасовано";
+      OutputText += "\n[ВИКОНАННЯ СКАСОВАНО]\n";
+    }
+    catch (Exception ex)
+    {
+      StatusText = "Помилка виконання AI-завдання";
+      OutputText += $"\n[ПОМИЛКА]\n{ex.Message}\n";
+    }
+    finally
+    {
+      _commandCts = null;
+      IsRunning = false;
+    }
+  }
+
+
+  public async Task<bool> ConfirmCommandAsync(
+      AgentDecision decision,
+      CommandReview review,
+      CancellationToken cancellationToken)
+  {
+    var completion = new TaskCompletionSource<bool>(
+        TaskCreationOptions.RunContinuationsAsynchronously);
+
+    await Dispatcher.UIThread.InvokeAsync(() =>
+    {
+      if (_pendingApproval is not null)
+        throw new InvalidOperationException(
+            "Another approval request is pending.");
+
+      _pendingApproval = completion;
+
+      ProposedCommand = decision.Command;
+      ApprovalExplanation = decision.Explanation;
+      IsAwaitingApproval = true;
+
+      ApprovalRiskText = review.Risk switch
+      {
+        CommandRisk.Low => "Низький ризик",
+        CommandRisk.Elevated => "Можливий підвищений ризик",
+        _ => "Ризик не визначено"
+      };
+
+      ApprovalReason = review.Reason;
+
+      StatusText = "Очікування підтвердження команди";
+    });
+
+    using var registration = cancellationToken.Register(
+        () => completion.TrySetCanceled(cancellationToken));
+
+    try
+    {
+      return await completion.Task;
+    }
+    finally
+    {
+      await Dispatcher.UIThread.InvokeAsync(() =>
+      {
+        if (ReferenceEquals(_pendingApproval, completion))
+        {
+          _pendingApproval = null;
+          IsAwaitingApproval = false;
+          ApprovalExplanation = "";
+          ApprovalRiskText = "";
+          ApprovalReason = "";
+        }
+      });
+    }
+  }
+
+  private bool CanApproveAgent() => IsAwaitingApproval;
+
+  [RelayCommand(CanExecute = nameof(CanApproveAgent))]
+  private void ApproveAgent()
+  {
+    _pendingApproval?.TrySetResult(true);
+  }
+
+  private bool CanRejectAgent() => IsAwaitingApproval;
+
+  [RelayCommand(CanExecute = nameof(CanRejectAgent))]
+  private void RejectAgent()
+  {
+    _pendingApproval?.TrySetResult(false);
+  }
+
+  public async Task ReportAsync(
+      AgentProgress progress,
+      CancellationToken cancellationToken)
+  {
+    await Dispatcher.UIThread.InvokeAsync(() =>
+    {
+      switch (progress.Kind)
+      {
+        case AgentProgressKind.Planning:
+          OutputText +=
+              $"[КРОК {progress.StepNumber}] " +
+              "Аналіз наступної дії...\n";
+          break;
+
+        case AgentProgressKind.ActionProposed:
+          OutputText +=
+              $"Пояснення: {progress.Message}\n" +
+              $"Команда: {progress.Decision?.Command}\n";
+          break;
+
+        case AgentProgressKind.CommandCompleted:
+          {
+            if (progress.Step is null)
+              break;
+
+            var result = progress.Step.Result;
+
+            if (!string.IsNullOrWhiteSpace(
+                result.StandardOutput))
+            {
+              OutputText +=
+                  $"\n[STDOUT]\n{result.StandardOutput}\n";
+            }
+
+            if (!string.IsNullOrWhiteSpace(
+                result.StandardError))
+            {
+              OutputText +=
+                  $"\n[STDERR]\n{result.StandardError}\n";
+            }
+
+            OutputText +=
+                $"\nExitCode: {result.ExitCode} | " +
+                $"Duration: {result.Duration.TotalMilliseconds:F0} ms\n";
+
+            if (result.TimedOut)
+              OutputText += "[TIMEOUT]\n";
+
+            if (result.OutputTruncated || result.ErrorTruncated)
+              OutputText += "[OUTPUT TRUNCATED]\n";
+
+            OutputText += "\n";
+            break;
+          }
+      }
+    });
+  }
+
+
 }
