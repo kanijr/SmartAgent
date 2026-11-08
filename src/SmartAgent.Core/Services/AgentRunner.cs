@@ -144,12 +144,12 @@ public sealed class AgentRunner : IAgentService
               {
                 throw;
               }
-              catch (Exception)
+              catch (Exception ex)
               {
                 return new AgentRunResult(
                     AgentRunStatus.Blocked,
-                    "Не вдалося виконати перевірку ризиків. " +
-                    "Команду не запущено.",
+                    "Не вдалося виконати перевірку ризиків: " + ex.Message +
+                    " Команду не запущено.",
                     history.ToArray());
               }
 

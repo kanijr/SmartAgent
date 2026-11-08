@@ -7,6 +7,7 @@ using SmartAgent.Infrastructure.Llm;
 using SmartAgent.Core.Services;
 using SmartAgent.Core.Security;
 using SmartAgent.Infrastructure.Tools;
+using SmartAgent.Infrastructure.Persistence;
 
 namespace SmartAgent.Desktop.Bootstrap;
 
@@ -25,7 +26,9 @@ public static class ServiceRegistration
 
     services.AddSingleton<IReadOnlyToolExecutor, ReadOnlyToolExecutor>();
 
-    services.AddSingleton<IAgentService, AgentRunner>();
+    services.AddSingleton<IAgentHistoryStore, SqliteAgentHistoryStore>();
+    services.AddSingleton<AgentRunner>();
+    services.AddSingleton<IAgentService, PersistedAgentService>();
 
     services.AddSingleton<MainWindowViewModel>();
 

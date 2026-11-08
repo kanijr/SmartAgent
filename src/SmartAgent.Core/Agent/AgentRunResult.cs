@@ -13,5 +13,6 @@ public enum AgentRunStatus
 public sealed record AgentRunResult(
     AgentRunStatus Status,
     string Message,
-    IReadOnlyList<AgentStep> History
+    IReadOnlyList<AgentStep> History,
+    Guid? SessionId = null
 );
