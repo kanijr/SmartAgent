@@ -15,9 +15,11 @@ public static class ServiceRegistration
   public static IServiceCollection AddSmartAgent(
       this IServiceCollection services)
   {
-    services.AddSingleton<ICommandExecutor,
-        ProcessCommandExecutor>();
+    services.AddSingleton<ICommandExecutor, ProcessCommandExecutor>();
+
     services.AddSingleton<ILlmClient, OpenAiLlmClient>();
+
+    services.AddSingleton<IAgentRiskAnalyzer, OpenAiRiskAnalyzer>();
 
     services.AddSingleton<IAgentCommandPolicy, DefaultAgentCommandPolicy>();
 

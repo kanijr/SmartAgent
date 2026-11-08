@@ -353,7 +353,6 @@ public partial class MainWindowViewModel : ViewModelBase, IAgentInteraction
               "Аналіз наступної дії...\n";
           break;
 
-
         case AgentProgressKind.ActionProposed:
           {
             var decision = progress.Decision;
@@ -382,6 +381,11 @@ public partial class MainWindowViewModel : ViewModelBase, IAgentInteraction
             break;
           }
 
+        case AgentProgressKind.RiskAnalysis:
+          OutputText +=
+              $"[БЕЗПЕКА] {progress.Message}\n";
+          StatusText = "Перевірка безпеки команди...";
+          break;
 
         case AgentProgressKind.CommandCompleted:
           {

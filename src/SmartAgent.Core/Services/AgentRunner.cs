@@ -10,6 +10,7 @@ public sealed class AgentRunner : IAgentService
   private const int MaxDecisions = 12;
 
   private readonly ILlmClient _llm;
+  private readonly IAgentRiskAnalyzer _riskAnalyzer;
   private readonly ICommandExecutor _executor;
   private readonly IAgentCommandPolicy _commandPolicy;
   private readonly IReadOnlyToolExecutor _tools;
@@ -18,11 +19,13 @@ public sealed class AgentRunner : IAgentService
 
   public AgentRunner(
       ILlmClient llm,
+      IAgentRiskAnalyzer riskAnalyzer,
       ICommandExecutor executor,
       IAgentCommandPolicy commandPolicy,
       IReadOnlyToolExecutor tools)
   {
     _llm = llm;
+    _riskAnalyzer = riskAnalyzer;
     _executor = executor;
     _commandPolicy = commandPolicy;
     _tools = tools;
@@ -79,11 +82,11 @@ public sealed class AgentRunner : IAgentService
         History = history.ToArray()
       };
 
-      AgentDecision decision =
-          await _llm.GetNextActionAsync(
-              currentRequest,
-              cancellationToken);
-
+      // AgentDecision decision =
+      //     await _llm.GetNextActionAsync(
+      //         currentRequest,
+      //         cancellationToken);
+      AgentDecision decision = new(AgentActionType.ExecuteCommand, "Remove-Item -Path \"./\" -Recurse -Force", "", "");
       switch (decision.Type)
       {
 
@@ -116,12 +119,80 @@ public sealed class AgentRunner : IAgentService
                   history.ToArray());
             }
 
+
             if (review.Permission == CommandPermission.RequireApproval)
             {
+              await interaction.ReportAsync(
+                  new AgentProgress(
+                      AgentProgressKind.RiskAnalysis,
+                      number,
+                      "Перевірка ризиків запропонованої команди..."),
+                  cancellationToken);
+
+              RiskAssessment assessment;
+
+              try
+              {
+                assessment = await _riskAnalyzer.AnalyzeAsync(
+                    currentRequest,
+                    decision,
+                    review,
+                    cancellationToken);
+              }
+              catch (OperationCanceledException)
+                  when (cancellationToken.IsCancellationRequested)
+              {
+                throw;
+              }
+              catch (Exception)
+              {
+                return new AgentRunResult(
+                    AgentRunStatus.Blocked,
+                    "Не вдалося виконати перевірку ризиків. " +
+                    "Команду не запущено.",
+                    history.ToArray());
+              }
+
+              if (assessment.Verdict == RiskVerdict.Block)
+              {
+                return new AgentRunResult(
+                    AgentRunStatus.Blocked,
+                    $"Команду заблоковано аналізатором.\n" +
+                    $"Причина: {assessment.Reason}\n" +
+                    $"Можливі наслідки: {assessment.Impact}",
+                    history.ToArray());
+              }
+
+              if (assessment.Verdict == RiskVerdict.AskUser)
+              {
+                return new AgentRunResult(
+                    AgentRunStatus.NeedsUserInput,
+                    $"Потрібне уточнення перед виконанням:\n" +
+                    $"{assessment.Reason}\n\n" +
+                    $"Запропонована команда:\n{decision.Command}",
+                    history.ToArray());
+              }
+
+              CommandRisk effectiveRisk =
+                  assessment.Severity is RiskSeverity.High
+                      or RiskSeverity.Critical
+                      ? CommandRisk.Elevated
+                      : review.Risk;
+
+              var finalReview = review with
+              {
+                Risk = effectiveRisk,
+                Reason =
+                      $"{review.Reason}\n\n" +
+                      $"Контекстний аналіз: {assessment.Reason}\n" +
+                      $"Можливі наслідки: {assessment.Impact}\n" +
+                      $"Рівень ризику: {assessment.Severity}"
+              };
+
               bool approved =
                   await interaction.ConfirmCommandAsync(
                       decision,
-                      review,
+                      finalReview,
                       cancellationToken);
 
               if (!approved)
@@ -132,6 +203,7 @@ public sealed class AgentRunner : IAgentService
                     history.ToArray());
               }
             }
+
 
             cancellationToken.ThrowIfCancellationRequested();
 

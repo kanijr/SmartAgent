@@ -4,6 +4,7 @@ namespace SmartAgent.Core.Agent;
 public enum AgentProgressKind
 {
   Planning,
+  RiskAnalysis,
   ActionProposed,
   CommandCompleted
 }
