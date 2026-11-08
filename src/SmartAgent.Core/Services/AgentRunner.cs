@@ -82,11 +82,11 @@ public sealed class AgentRunner : IAgentService
         History = history.ToArray()
       };
 
-      // AgentDecision decision =
-      //     await _llm.GetNextActionAsync(
-      //         currentRequest,
-      //         cancellationToken);
-      AgentDecision decision = new(AgentActionType.ExecuteCommand, "Remove-Item -Path \"./\" -Recurse -Force", "", "");
+      AgentDecision decision =
+          await _llm.GetNextActionAsync(
+              currentRequest,
+              cancellationToken);
+
       switch (decision.Type)
       {
 
