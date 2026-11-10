@@ -109,7 +109,21 @@ public sealed class OpenAiRiskAnalyzer : IAgentRiskAnalyzer
 
     var context = new
     {
-      task = request.UserTask,
+
+      originalTask = request.OriginalTask ?? request.UserTask,
+
+      latestUserMessage = request.UserTask,
+
+      conversation = (request.Conversation ??
+        Array.Empty<AgentConversationMessage>())
+        .TakeLast(8)
+        .Select(message => new
+        {
+          role = message.Role,
+          text = message.Text
+        })
+        .ToArray(),
+
       environment = new
       {
         os = request.System.OperatingSystem,

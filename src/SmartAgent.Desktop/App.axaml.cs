@@ -11,33 +11,41 @@ namespace SmartAgent.Desktop;
 
 public partial class App : Application
 {
-    private ServiceProvider? _services;
+  private ServiceProvider? _services;
 
-    public override void Initialize()
+  public override void Initialize()
+  {
+    AvaloniaXamlLoader.Load(this);
+  }
+
+  public override void OnFrameworkInitializationCompleted()
+  {
+    var services = new ServiceCollection();
+
+    services.AddSmartAgent();
+
+    _services = services.BuildServiceProvider();
+
+
+    if (ApplicationLifetime is
+        IClassicDesktopStyleApplicationLifetime desktop)
     {
-        AvaloniaXamlLoader.Load(this);
+      var viewModel =
+          _services.GetRequiredService<MainWindowViewModel>();
+
+      desktop.MainWindow = new MainWindow
+      {
+        DataContext = viewModel
+      };
+
+      desktop.MainWindow.Opened += async (_, _) =>
+      {
+        await viewModel.RefreshSessionsAsync();
+      };
+
+      desktop.Exit += (_, _) => _services?.Dispose();
     }
 
-    public override void OnFrameworkInitializationCompleted()
-    {
-        var services = new ServiceCollection();
-
-        services.AddSmartAgent();
-
-        _services = services.BuildServiceProvider();
-
-        if (ApplicationLifetime is
-            IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            desktop.MainWindow = new MainWindow
-            {
-                DataContext =
-                    _services.GetRequiredService<MainWindowViewModel>()
-            };
-
-            desktop.Exit += (_, _) => _services?.Dispose();
-        }
-
-        base.OnFrameworkInitializationCompleted();
-    }
+    base.OnFrameworkInitializationCompleted();
+  }
 }

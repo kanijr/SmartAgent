@@ -10,7 +10,8 @@ public sealed record AgentSessionSummary(
     Guid Id,
     string Title,
     DateTimeOffset UpdatedAtUtc,
-    string LastStatus
+    string LastStatus,
+    string WorkingDirectory
 );
 
 public sealed record AgentHistoryEvent(

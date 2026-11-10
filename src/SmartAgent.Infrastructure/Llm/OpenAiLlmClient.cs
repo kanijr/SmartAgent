@@ -53,6 +53,16 @@ public sealed class OpenAiLlmClient : ILlmClient
       entire files or directory trees without a clear need.
     - For actions that do not use the shell, set command to "".
       For actions that do not use a file path, set path to "".
+      
+    - If previous conversation is provided, continue from it.
+      The latest user message may clarify, modify, or extend
+      the original task.
+
+    - Use previous execution results as evidence.
+      Do not repeat completed operations unnecessarily.
+
+    - Never assume that a previously interrupted command
+      had no effect on the system.
 
     Output efficiency:
     - Minimize command output, not useful information.
@@ -143,7 +153,19 @@ public sealed class OpenAiLlmClient : ILlmClient
 
     var context = new
     {
-      task = request.UserTask,
+      task = request.OriginalTask ?? request.UserTask,
+
+      latestUserMessage = request.UserTask,
+
+      conversation = (request.Conversation ??
+        Array.Empty<AgentConversationMessage>())
+        .TakeLast(12)
+        .Select(message => new
+        {
+          role = message.Role,
+          text = message.Text
+        })
+        .ToArray(),
 
       environment = new
       {

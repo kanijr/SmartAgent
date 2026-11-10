@@ -30,6 +30,8 @@ public static class ServiceRegistration
     services.AddSingleton<AgentRunner>();
     services.AddSingleton<IAgentService, PersistedAgentService>();
 
+    services.AddSingleton<IAgentSessionService, AgentSessionService>();
+
     services.AddSingleton<MainWindowViewModel>();
 
     return services;

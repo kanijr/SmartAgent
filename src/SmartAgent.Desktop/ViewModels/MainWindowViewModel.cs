@@ -11,6 +11,9 @@ using SmartAgent.Core.Execution;
 using SmartAgent.Core.Interfaces;
 using Avalonia.Threading;
 using SmartAgent.Core.Security;
+using SmartAgent.Core.History;
+using System.Collections.ObjectModel;
+using System.Linq;
 
 namespace SmartAgent.Desktop.ViewModels;
 
@@ -20,6 +23,7 @@ public partial class MainWindowViewModel : ViewModelBase, IAgentInteraction
   private readonly IAgentService _agentService;
   private TaskCompletionSource<bool>? _pendingApproval;
   private CancellationTokenSource? _commandCts;
+  private readonly IAgentSessionService _sessionService;
 
   [ObservableProperty]
   private string approvalRiskText = "";
@@ -68,11 +72,98 @@ public partial class MainWindowViewModel : ViewModelBase, IAgentInteraction
 
   public MainWindowViewModel(
     ICommandExecutor executor,
-    IAgentService agentService)
+    IAgentService agentService,
+    IAgentSessionService sessionService)
   {
     _executor = executor;
     _agentService = agentService;
+    _sessionService = sessionService;
   }
+
+
+  public ObservableCollection<AgentSessionSummary> Sessions
+  { get; } = new();
+
+  [ObservableProperty]
+  private AgentSessionSummary? selectedSession;
+
+  public bool CanSelectSession => !IsRunning;
+
+  partial void OnSelectedSessionChanged(
+      AgentSessionSummary? value)
+  {
+    if (value is not null)
+      WorkingDirectory = value.WorkingDirectory;
+  }
+
+  partial void OnIsRunningChanged(bool value)
+  {
+    OnPropertyChanged(nameof(CanSelectSession));
+  }
+
+  [RelayCommand]
+  public async Task RefreshSessionsAsync()
+  {
+    try
+    {
+      Guid? previousId = SelectedSession?.Id;
+
+      var sessions =
+          await _sessionService.GetSessionsAsync();
+
+      Sessions.Clear();
+
+      foreach (var session in sessions)
+        Sessions.Add(session);
+
+      SelectedSession = Sessions.FirstOrDefault(
+          session => session.Id == previousId);
+    }
+    catch (Exception ex)
+    {
+      StatusText =
+          $"Не вдалося завантажити сесії: {ex.Message}";
+    }
+  }
+
+  [RelayCommand]
+  private void NewSession()
+  {
+    if (IsRunning)
+      return;
+
+    SelectedSession = null;
+    TaskText = "";
+    OutputText = "";
+    StatusText = "Нова сесія";
+  }
+
+  [RelayCommand]
+  private async Task ShowSessionHistoryAsync()
+  {
+    if (IsRunning || SelectedSession is null)
+      return;
+
+    try
+    {
+      var events = await _sessionService.GetEventsAsync(
+          SelectedSession.Id);
+
+      OutputText =
+          $"Історія: {SelectedSession.Title}\n\n" +
+          string.Join("\n", events.Select(e =>
+              $"[{e.CreatedAtUtc:yyyy-MM-dd HH:mm:ss} UTC] " +
+              $"Крок {e.StepNumber}: {e.Kind}"));
+
+      StatusText = $"Завантажено подій: {events.Count}";
+    }
+    catch (Exception ex)
+    {
+      StatusText =
+          $"Помилка читання історії: {ex.Message}";
+    }
+  }
+
 
   private bool CanRun()
   {
@@ -206,18 +297,23 @@ public partial class MainWindowViewModel : ViewModelBase, IAgentInteraction
     OutputText = $"Завдання: {taskText}\n\n";
     StatusText = "AI-агент працює...";
 
+    Guid? sessionToSelect = SelectedSession?.Id;
     try
     {
       var request = new AgentRequest(
           UserTask: taskText,
           System: SystemContext.Detect(workingDirectory),
-          History: Array.Empty<AgentStep>());
+          History: Array.Empty<AgentStep>(),
+          SessionId: SelectedSession?.Id);
 
       AgentRunResult result =
           await _agentService.RunAsync(
               request,
               this,
               cts.Token);
+
+      sessionToSelect = result.SessionId;
+      TaskText = "";
 
       OutputText +=
           $"\n[ЗАВЕРШЕННЯ]\n{result.Message}\n" +
@@ -252,6 +348,15 @@ public partial class MainWindowViewModel : ViewModelBase, IAgentInteraction
     {
       _commandCts = null;
       IsRunning = false;
+
+      await RefreshSessionsAsync();
+
+      if (sessionToSelect is Guid sessionId)
+      {
+        SelectedSession = Sessions.FirstOrDefault(
+            session => session.Id == sessionId);
+      }
+
     }
   }
 

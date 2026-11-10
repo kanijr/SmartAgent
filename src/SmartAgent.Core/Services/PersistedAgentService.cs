@@ -19,14 +19,43 @@ public sealed class PersistedAgentService : IAgentService
     _history = history;
   }
 
+
   public async Task<AgentRunResult> RunAsync(
       AgentRequest request,
       IAgentInteraction interaction,
       CancellationToken cancellationToken = default)
   {
+    AgentRequest effectiveRequest;
+
+    if (request.SessionId is Guid sessionId)
+    {
+      AgentSessionContext context =
+          await _history.LoadSessionContextAsync(
+              sessionId,
+              cancellationToken);
+
+      effectiveRequest = request with
+      {
+        System = context.System,
+        OriginalTask = context.OriginalTask,
+        Conversation = context.Conversation,
+        History = context.RecentSteps
+      };
+    }
+    else
+    {
+      effectiveRequest = request with
+      {
+        OriginalTask = request.UserTask,
+        Conversation = Array.Empty<AgentConversationMessage>(),
+        History = Array.Empty<AgentStep>()
+      };
+    }
+
     AgentHistoryRunIds ids =
         await _history.BeginRunAsync(
-            request, cancellationToken);
+            effectiveRequest,
+            cancellationToken);
 
     var persistentInteraction = new PersistingInteraction(
         interaction,
@@ -36,7 +65,7 @@ public sealed class PersistedAgentService : IAgentService
     try
     {
       AgentRunResult result = await _runner.RunAsync(
-          request,
+          effectiveRequest,
           persistentInteraction,
           cancellationToken);
 
@@ -46,7 +75,10 @@ public sealed class PersistedAgentService : IAgentService
           result.Message,
           CancellationToken.None);
 
-      return result with { SessionId = ids.SessionId };
+      return result with
+      {
+        SessionId = ids.SessionId
+      };
     }
     catch (OperationCanceledException)
         when (cancellationToken.IsCancellationRequested)

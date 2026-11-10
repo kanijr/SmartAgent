@@ -30,6 +30,10 @@ public interface IAgentHistoryStore
       string? summary,
       CancellationToken cancellationToken = default);
 
+  Task<AgentSessionContext> LoadSessionContextAsync(
+      Guid sessionId,
+      CancellationToken cancellationToken = default);
+
   Task<IReadOnlyList<AgentSessionSummary>> GetSessionsAsync(
       int limit = 100,
       CancellationToken cancellationToken = default);

@@ -1,5 +1,4 @@
 using System.Globalization;
-// using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
@@ -19,7 +18,6 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
   private static readonly JsonSerializerOptions JsonOptions = new()
   {
     Converters = { new JsonStringEnumConverter() },
-    // Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
   };
 
   public string DatabasePath { get; }
@@ -203,10 +201,16 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
           DateTimeStyles.RoundtripKind);
 
 
+
   public async Task<AgentHistoryRunIds> BeginRunAsync(
       AgentRequest request,
       CancellationToken cancellationToken = default)
   {
+    Guid sessionId = request.SessionId ?? Guid.NewGuid();
+    Guid runId = Guid.NewGuid();
+
+    string now = UtcNow();
+
     string title = request.UserTask.Trim()
         .Replace("\r", " ")
         .Replace("\n", " ");
@@ -214,19 +218,15 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
     if (title.Length > 96)
       title = title[..96] + "...";
 
-    var ids = new AgentHistoryRunIds(
-        Guid.NewGuid(),
-        Guid.NewGuid());
-
-    string now = UtcNow();
-
     return await ExecuteDbAsync(connection =>
     {
       using var transaction = connection.BeginTransaction();
 
-      using (var session = connection.CreateCommand())
+      if (request.SessionId is null)
       {
+        using var session = connection.CreateCommand();
         session.Transaction = transaction;
+
         session.CommandText = """
                 INSERT INTO Sessions (
                     Id, Title, WorkingDirectory,
@@ -239,8 +239,7 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
                 );
                 """;
 
-        session.Parameters.AddWithValue("$id", ids.SessionId.ToString());
-
+        session.Parameters.AddWithValue("$id", sessionId.ToString());
         session.Parameters.AddWithValue("$title", title);
         session.Parameters.AddWithValue("$directory", request.System.WorkingDirectory);
         session.Parameters.AddWithValue("$os", request.System.OperatingSystem);
@@ -249,10 +248,46 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
 
         session.ExecuteNonQuery();
       }
+      else
+      {
+        using var check = connection.CreateCommand();
+        check.Transaction = transaction;
+
+        check.CommandText = """
+                SELECT 1 FROM Sessions
+                WHERE Id = $id
+                LIMIT 1;
+                """;
+
+        check.Parameters.AddWithValue("$id", sessionId.ToString());
+
+        if (check.ExecuteScalar() is null)
+          throw new InvalidOperationException(
+              "Сесію не знайдено.");
+
+        using var active = connection.CreateCommand();
+        active.Transaction = transaction;
+
+        active.CommandText = """
+                SELECT 1 FROM Runs
+                WHERE SessionId = $sessionId
+                  AND Status = 'Running'
+                LIMIT 1;
+                """;
+
+        active.Parameters.AddWithValue(
+            "$sessionId", sessionId.ToString());
+
+        if (active.ExecuteScalar() is not null)
+          throw new InvalidOperationException(
+              "Сесія вже має незавершений запуск. " +
+              "Потрібно перевірити його стан.");
+      }
 
       using (var run = connection.CreateCommand())
       {
         run.Transaction = transaction;
+
         run.CommandText = """
                 INSERT INTO Runs (
                     Id, SessionId, UserTask,
@@ -264,21 +299,22 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
                 );
                 """;
 
-        run.Parameters.AddWithValue("$id", ids.RunId.ToString());
-
-        run.Parameters.AddWithValue("$sessionId", ids.SessionId.ToString());
-
+        run.Parameters.AddWithValue("$id", runId.ToString());
+        run.Parameters.AddWithValue("$sessionId", sessionId.ToString());
         run.Parameters.AddWithValue("$task", request.UserTask);
-
         run.Parameters.AddWithValue("$now", now);
 
         run.ExecuteNonQuery();
       }
 
       transaction.Commit();
-      return ids;
+
+      return new AgentHistoryRunIds(
+          sessionId, runId);
+
     }, cancellationToken);
   }
+
 
 
   private async Task AppendEventAsync(
@@ -424,6 +460,152 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
   }
 
 
+  public async Task<AgentSessionContext> LoadSessionContextAsync(
+      Guid sessionId,
+      CancellationToken cancellationToken = default)
+  {
+    return await ExecuteDbAsync(connection =>
+    {
+      SystemContext system;
+
+      using (var command = connection.CreateCommand())
+      {
+        command.CommandText = """
+                SELECT
+                    OperatingSystem,
+                    Shell,
+                    WorkingDirectory
+                FROM Sessions
+                WHERE Id = $id;
+                """;
+
+        command.Parameters.AddWithValue(
+            "$id", sessionId.ToString());
+
+        using var reader = command.ExecuteReader();
+
+        if (!reader.Read())
+          throw new InvalidOperationException(
+              "Сесію не знайдено.");
+
+        system = new SystemContext(
+            reader.GetString(0),
+            reader.GetString(1),
+            reader.GetString(2));
+      }
+
+      var conversation = new List<AgentConversationMessage>();
+      string? originalTask = null;
+      string lastStatus = "";
+
+      using (var command = connection.CreateCommand())
+      {
+        command.CommandText = """
+                SELECT UserTask, Status, Summary
+                FROM Runs
+                WHERE SessionId = $sessionId
+                ORDER BY StartedAtUtc ASC, rowid ASC;
+                """;
+
+        command.Parameters.AddWithValue(
+            "$sessionId", sessionId.ToString());
+
+        using var reader = command.ExecuteReader();
+
+        while (reader.Read())
+        {
+          string userTask = reader.GetString(0);
+          string status = reader.GetString(1);
+
+          originalTask ??= userTask;
+          lastStatus = status;
+
+          conversation.Add(
+              new AgentConversationMessage(
+                  "user",
+                  ShortenForContext(userTask, 1200)));
+
+          if (!reader.IsDBNull(2))
+          {
+            string summary = reader.GetString(2);
+
+            if (!string.IsNullOrWhiteSpace(summary))
+            {
+              conversation.Add(
+                  new AgentConversationMessage(
+                      "assistant",
+                      $"[{status}] " +
+                      ShortenForContext(summary, 1000)));
+            }
+          }
+        }
+      }
+
+      if (originalTask is null)
+        throw new InvalidOperationException(
+            "Сесія не містить жодного запуску.");
+
+      if (lastStatus == "Running")
+        throw new InvalidOperationException(
+            "Попередній запуск ще має статус Running. " +
+            "Автоматичне продовження заблоковано.");
+
+      var recentSteps = new List<AgentStep>();
+
+      using (var command = connection.CreateCommand())
+      {
+        command.CommandText = """
+                SELECT e.PayloadJson
+                FROM Events e
+                JOIN Runs r ON r.Id = e.RunId
+                WHERE r.SessionId = $sessionId
+                  AND e.Kind = 'CommandCompleted'
+                ORDER BY e.Id DESC
+                LIMIT 6;
+                """;
+
+        command.Parameters.AddWithValue(
+            "$sessionId", sessionId.ToString());
+
+        using var reader = command.ExecuteReader();
+
+        while (reader.Read())
+        {
+          string json = reader.GetString(0);
+
+          var progress =
+              JsonSerializer.Deserialize<AgentProgress>(
+                  json, JsonOptions);
+
+          if (progress?.Step is not null)
+            recentSteps.Add(progress.Step);
+        }
+      }
+
+      recentSteps.Reverse();
+
+      return new AgentSessionContext(
+          SessionId: sessionId,
+          OriginalTask: originalTask,
+          System: system,
+          Conversation: conversation.TakeLast(12).ToArray(),
+          RecentSteps: recentSteps,
+          LastRunStatus: lastStatus);
+
+    }, cancellationToken);
+  }
+
+  private static string ShortenForContext(
+      string text,
+      int maxLength)
+  {
+    if (text.Length <= maxLength)
+      return text;
+
+    return text[..maxLength] + "\n[Text shortened]";
+  }
+
+
   public async Task<IReadOnlyList<AgentSessionSummary>> GetSessionsAsync(
       int limit = 100,
       CancellationToken cancellationToken = default)
@@ -444,7 +626,8 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
                         WHERE r.SessionId = s.Id
                         ORDER BY r.StartedAtUtc DESC
                         LIMIT 1
-                    ), '')
+                    ), ''),
+                    s.WorkingDirectory
                 FROM Sessions s
                 ORDER BY s.UpdatedAtUtc DESC
                 LIMIT $limit;
@@ -462,7 +645,8 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
                 Guid.Parse(reader.GetString(0)),
                 reader.GetString(1),
                 ParseDate(reader.GetString(2)),
-                reader.GetString(3)));
+                reader.GetString(3),
+                reader.GetString(4)));
           }
 
           return result;
