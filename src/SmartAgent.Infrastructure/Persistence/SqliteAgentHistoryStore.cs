@@ -24,9 +24,7 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
 
   public SqliteAgentHistoryStore()
   {
-    string directory = GetDataDirectory();
-
-    DatabasePath = Path.Combine(directory, "smartagent.db");
+    DatabasePath = SmartAgentPaths.DatabasePath;
 
     _connectionString = new SqliteConnectionStringBuilder
     {
@@ -35,32 +33,6 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
       ForeignKeys = true,
       DefaultTimeout = 15
     }.ToString();
-  }
-
-  private static string GetDataDirectory()
-  {
-    string root;
-
-    if (OperatingSystem.IsWindows())
-    {
-      root = Environment.GetFolderPath(
-          Environment.SpecialFolder.LocalApplicationData);
-    }
-    else
-    {
-      string? xdg = Environment.GetEnvironmentVariable(
-          "XDG_DATA_HOME");
-
-      root = !string.IsNullOrWhiteSpace(xdg)
-             && Path.IsPathFullyQualified(xdg)
-          ? xdg
-          : Path.Combine(
-              Environment.GetFolderPath(
-                  Environment.SpecialFolder.UserProfile),
-              ".local", "share");
-    }
-
-    return Path.Combine(root, "SmartAgent");
   }
 
   private async Task EnsureInitializedAsync(
@@ -88,17 +60,7 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
 
   private void InitializeDatabase()
   {
-    string directory = Path.GetDirectoryName(DatabasePath)!;
-    Directory.CreateDirectory(directory);
-
-    if (OperatingSystem.IsLinux())
-    {
-      File.SetUnixFileMode(
-          directory,
-          UnixFileMode.UserRead |
-          UnixFileMode.UserWrite |
-          UnixFileMode.UserExecute);
-    }
+    SmartAgentPaths.EnsureDataDirectory();
 
     using var connection = new SqliteConnection(
         _connectionString);

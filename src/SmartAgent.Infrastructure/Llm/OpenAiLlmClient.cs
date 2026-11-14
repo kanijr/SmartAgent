@@ -9,9 +9,6 @@ namespace SmartAgent.Infrastructure.Llm;
 
 public sealed class OpenAiLlmClient : ILlmClient
 {
-  private const string DefaultModel = "gpt-6.1-sol";
-
-
   private const string SystemPrompt = """
     You are the decision engine of SmartAgent,
     a cross-platform computer automation assistant.
@@ -139,8 +136,17 @@ public sealed class OpenAiLlmClient : ILlmClient
         }
         """;
 
-  private readonly Lazy<ChatClient> _client =
-      new(CreateClient);
+  private readonly ChatClient _client;
+  private readonly string _model;
+
+  public OpenAiLlmClient(string model, string apiKey)
+  {
+    ArgumentException.ThrowIfNullOrWhiteSpace(model);
+    ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
+
+    _model = model;
+    _client = new ChatClient(model, apiKey);
+  }
 
   public async Task<AgentDecision> GetNextActionAsync(
       AgentRequest request,
@@ -224,9 +230,8 @@ public sealed class OpenAiLlmClient : ILlmClient
                 jsonSchemaIsStrict: true)
     };
 
-
+    //delete
     string? traceId = null;
-
     if (LlmTraceWriter.Enabled)
     {
       traceId =
@@ -238,8 +243,7 @@ public sealed class OpenAiLlmClient : ILlmClient
           "request",
           new
           {
-            model = Environment.GetEnvironmentVariable(
-                  "SMARTAGENT_MODEL") ?? DefaultModel,
+            model = _model,
 
             messages = new[]
               {
@@ -266,7 +270,7 @@ public sealed class OpenAiLlmClient : ILlmClient
     }
 
 
-    var response = await _client.Value.CompleteChatAsync(
+    var response = await _client.CompleteChatAsync(
         messages,
         options,
         cancellationToken);
@@ -308,7 +312,7 @@ public sealed class OpenAiLlmClient : ILlmClient
       _ => throw new InvalidOperationException(
           $"Unknown action type: {type}")
     };
-
+    //delete
     if (traceId is not null)
     {
       var usage = completion.Usage;
@@ -389,22 +393,5 @@ public sealed class OpenAiLlmClient : ILlmClient
     return text[..beginning]
         + marker
         + text[^ending..];
-  }
-  private static ChatClient CreateClient()
-  {
-    string? apiKey =
-        Environment.GetEnvironmentVariable("OPENAI_API_KEY");
-
-    if (string.IsNullOrWhiteSpace(apiKey))
-    {
-      throw new InvalidOperationException(
-          "OPENAI_API_KEY is not configured.");
-    }
-
-    string model =
-        Environment.GetEnvironmentVariable("SMARTAGENT_MODEL")
-        ?? DefaultModel;
-
-    return new ChatClient(model, apiKey);
   }
 }

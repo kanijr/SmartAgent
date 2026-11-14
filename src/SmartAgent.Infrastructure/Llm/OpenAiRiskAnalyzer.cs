@@ -10,8 +10,6 @@ namespace SmartAgent.Infrastructure.Llm;
 
 public sealed class OpenAiRiskAnalyzer : IAgentRiskAnalyzer
 {
-  private const string DefaultModel = "gpt-6.1-luna";
-
   private const string SystemPrompt = """
         You are an independent security reviewer for SmartAgent.
 
@@ -90,8 +88,19 @@ public sealed class OpenAiRiskAnalyzer : IAgentRiskAnalyzer
         }
         """;
 
-  private readonly Lazy<ChatClient> _client =
-      new(CreateClient);
+
+  private readonly ChatClient _client;
+  private readonly string _model;
+
+  public OpenAiRiskAnalyzer(string model, string apiKey)
+  {
+    ArgumentException.ThrowIfNullOrWhiteSpace(model);
+    ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
+
+    _model = model;
+    _client = new ChatClient(model, apiKey);
+  }
+
 
   public async Task<RiskAssessment> AnalyzeAsync(
       AgentRequest request,
@@ -177,8 +186,8 @@ public sealed class OpenAiRiskAnalyzer : IAgentRiskAnalyzer
                 jsonSchemaIsStrict: true)
     };
 
+    // delete
     string? traceId = null;
-
     if (LlmTraceWriter.Enabled)
     {
       traceId =
@@ -190,8 +199,7 @@ public sealed class OpenAiRiskAnalyzer : IAgentRiskAnalyzer
           "request",
           new
           {
-            model = Environment.GetEnvironmentVariable(
-                  "SMARTAGENT_RISK_MODEL") ?? DefaultModel,
+            model = _model,
 
             messages = new[]
               {
@@ -218,7 +226,7 @@ public sealed class OpenAiRiskAnalyzer : IAgentRiskAnalyzer
     }
 
 
-    var response = await _client.Value.CompleteChatAsync(
+    var response = await _client.CompleteChatAsync(
         messages,
         options,
         cancellationToken);
@@ -271,6 +279,7 @@ public sealed class OpenAiRiskAnalyzer : IAgentRiskAnalyzer
     string reason =
         root.GetProperty("reason").GetString() ?? "";
 
+    //delete
     if (traceId is not null)
     {
       var usage = completion.Usage;
@@ -323,25 +332,5 @@ public sealed class OpenAiRiskAnalyzer : IAgentRiskAnalyzer
     }
 
     return assessment;
-  }
-
-  private static ChatClient CreateClient()
-  {
-    string? apiKey =
-        Environment.GetEnvironmentVariable(
-            "OPENAI_API_KEY");
-
-    if (string.IsNullOrWhiteSpace(apiKey))
-      throw new InvalidOperationException(
-          "OPENAI_API_KEY is not configured.");
-
-    string model =
-        Environment.GetEnvironmentVariable(
-            "SMARTAGENT_RISK_MODEL")
-        ?? Environment.GetEnvironmentVariable(
-            "SMARTAGENT_MODEL")
-        ?? DefaultModel;
-
-    return new ChatClient(model, apiKey);
   }
 }

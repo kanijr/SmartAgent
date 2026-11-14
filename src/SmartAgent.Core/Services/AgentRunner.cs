@@ -8,9 +8,7 @@ namespace SmartAgent.Core.Services;
 public sealed class AgentRunner : IAgentService
 {
   private const int MaxDecisions = 12;
-
-  private readonly ILlmClient _llm;
-  private readonly IAgentRiskAnalyzer _riskAnalyzer;
+  private readonly ILlmSessionFactory _llmFactory;
   private readonly ICommandExecutor _executor;
   private readonly IAgentCommandPolicy _commandPolicy;
   private readonly IReadOnlyToolExecutor _tools;
@@ -18,14 +16,12 @@ public sealed class AgentRunner : IAgentService
   private readonly SemaphoreSlim _runLock = new(1, 1);
 
   public AgentRunner(
-      ILlmClient llm,
-      IAgentRiskAnalyzer riskAnalyzer,
+      ILlmSessionFactory llmFactory,
       ICommandExecutor executor,
       IAgentCommandPolicy commandPolicy,
       IReadOnlyToolExecutor tools)
   {
-    _llm = llm;
-    _riskAnalyzer = riskAnalyzer;
+    _llmFactory = llmFactory;
     _executor = executor;
     _commandPolicy = commandPolicy;
     _tools = tools;
@@ -64,6 +60,7 @@ public sealed class AgentRunner : IAgentService
       IAgentInteraction interaction,
       CancellationToken cancellationToken)
   {
+    var llm = await _llmFactory.CreateAsync();
     var history = request.History.ToList();
 
     for (int number = 1; number <= MaxDecisions; number++)
@@ -83,7 +80,7 @@ public sealed class AgentRunner : IAgentService
       };
 
       AgentDecision decision =
-          await _llm.GetNextActionAsync(
+          await llm.Llm.GetNextActionAsync(
               currentRequest,
               cancellationToken);
 
@@ -133,7 +130,7 @@ public sealed class AgentRunner : IAgentService
 
               try
               {
-                assessment = await _riskAnalyzer.AnalyzeAsync(
+                assessment = await llm.RiskAnalyzer.AnalyzeAsync(
                     currentRequest,
                     decision,
                     review,
