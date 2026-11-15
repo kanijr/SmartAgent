@@ -98,7 +98,7 @@ public sealed class PersistedAgentService : IAgentService
         await _history.CompleteRunAsync(
             ids.RunId,
             "Faulted",
-            $"Помилка: {ex.GetType().Name}",
+            $"Помилка: {ex.Message}",
             CancellationToken.None);
       }
       catch
