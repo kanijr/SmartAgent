@@ -3,7 +3,7 @@
              x:Class="SmartAgent.Desktop.App"
              xmlns:local="using:SmartAgent.Desktop"
              RequestedThemeVariant="Default">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+    <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
     <Application.DataTemplates>
         <local:ViewLocator />
@@ -11,5 +11,6 @@
 
     <Application.Styles>
         <FluentTheme />
+        <StyleInclude Source="avares://SmartAgent.Desktop/Styles/AppStyles.axaml"/>
     </Application.Styles>
 </Application>

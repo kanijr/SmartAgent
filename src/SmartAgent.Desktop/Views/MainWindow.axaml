@@ -2,209 +2,156 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:SmartAgent.Desktop.ViewModels"
+        xmlns:views="using:SmartAgent.Desktop.Views"
         xmlns:history="using:SmartAgent.Core.History"
         x:Class="SmartAgent.Desktop.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="SmartAgent"
-        Width="950"
-        Height="680"
-        MinWidth="650"
-        MinHeight="500"
+        Width="1200"
+        Height="800"
+        MinWidth="790"
+        MinHeight="560"
+        Background="#171B22"
         WindowStartupLocation="CenterScreen">
 
-    <Grid Margin="24"
-          RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto"
-          RowSpacing="14">
+    <Window.DataTemplates>
+        <DataTemplate DataType="{x:Type vm:ChatViewModel}"
+                      x:DataType="vm:ChatViewModel">
+            <views:ChatView/>
+        </DataTemplate>
 
-        <!-- Заголовок -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-            <StackPanel Spacing="4">
-                <TextBlock Text="SmartAgent"
-                           FontSize="26"
-                           FontWeight="Bold" />
+        <DataTemplate DataType="{x:Type vm:SettingsViewModel}"
+                      x:DataType="vm:SettingsViewModel">
+            <views:SettingsView/>
+        </DataTemplate>
+    </Window.DataTemplates>
 
-                <TextBlock Text="Локальне керування комп'ютером"
-                           Foreground="Gray" />
-            </StackPanel>
+    <Grid ColumnDefinitions="260,*">
 
-            <Border Grid.Column="1"
-                    Background="#203F35"
-                    CornerRadius="8"
-                    Padding="12,6"
-                    VerticalAlignment="Center">
-                <TextBlock Text="{Binding ShellName}"
-                           Foreground="LightGreen"/>
-            </Border>
-        </Grid>
+        <!-- SIDEBAR -->
+        <Border Grid.Column="0"
+                Background="#20242C"
+                BorderBrush="#323944"
+                BorderThickness="0,0,1,0">
 
-        <!-- Робочий каталог -->
-        <StackPanel Grid.Row="1" Spacing="6">
-            <TextBlock Text="Робочий каталог"
-                       FontWeight="SemiBold"/>
+            <Grid RowDefinitions="Auto,Auto,Auto,*,Auto"
+                  Margin="14"
+                  RowSpacing="14">
 
-            <TextBox Text="{Binding WorkingDirectory, Mode=TwoWay}"
-                     PlaceholderText="Шлях до робочого каталогу"/>
-        </StackPanel>
+                <!-- Логотип -->
+                <StackPanel Grid.Row="0"
+                            Margin="8,12,0,12"
+                            Spacing="3">
 
-        <StackPanel Grid.Row="2" Spacing="6">
+                    <TextBlock Text="✦  SmartAgent"
+                               Foreground="#EEF2F9"
+                               FontSize="20"
+                               FontWeight="Bold"/>
 
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto"
-                  ColumnSpacing="8">
+                    <TextBlock Text="Computer Automation"
+                               Margin="25,0,0,0"
+                               FontSize="11"
+                               Foreground="#8190A5"/>
+                </StackPanel>
 
-                <ComboBox Grid.Column="0"
-                          ItemsSource="{Binding Sessions}"
-                          SelectedItem="{Binding SelectedSession, Mode=TwoWay}"
-                          IsEnabled="{Binding CanSelectSession}"
-                          HorizontalAlignment="Stretch"
-                          MinWidth="180"
-                          PlaceholderText="Нова сесія">
+                <!-- Новий чат -->
+                <Button Grid.Row="1"
+                        Classes="primary"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Command="{Binding NewChatCommand}"
+                        Content="＋  Новий чат"
+                        Padding="13"/>
 
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="history:AgentSessionSummary">
-                            <TextBlock Text="{Binding Title}"
-                                       TextTrimming="CharacterEllipsis"/>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
+                <!-- Заголовок історії -->
+                <Grid Grid.Row="2"
+                      ColumnDefinitions="*,Auto"
+                      Margin="8,10,6,0">
 
-                <Button Grid.Column="1"
-                        Content="Нова"
-                        Command="{Binding NewSessionCommand}"/>
-
-                <Button Grid.Column="2"
-                        Content="Оновити"
-                        Command="{Binding RefreshSessionsCommand}"/>
-
-                <Button Grid.Column="3"
-                        Content="Історія"
-                        Command="{Binding ShowSessionHistoryCommand}"/>
-            </Grid>
-
-            <TextBlock Text="Завдання для AI"
-                       FontWeight="SemiBold"/>
-
-            <Grid ColumnDefinitions="*,Auto,Auto"
-                  ColumnSpacing="10">
-
-                <TextBox Grid.Column="0"
-                         Text="{Binding TaskText, Mode=TwoWay}"
-                         AcceptsReturn="True"
-                         TextWrapping="Wrap"
-                         Height="85"
-                         PlaceholderText="Наприклад: перевір, чи встановлений Git..."/>
-
-                <Button Grid.Column="1"
-                        Content="Виконати AI-завдання"
-                        Command="{Binding StartAgentCommand}"
-                        VerticalAlignment="Bottom"
-                        Padding="16,10"/>
-            </Grid>
-        </StackPanel>
-
-
-        <!-- Підтвердження запропонованої команди -->
-        <StackPanel Grid.Row="3"
-                    IsVisible="{Binding IsAwaitingApproval}"
-                    Spacing="8">
-
-            <Border Background="#25374A"
-                    CornerRadius="8"
-                    Padding="14">
-
-                <StackPanel Spacing="10">
-
-                    <TextBlock Text="Підтвердження команди AI"
-                               FontWeight="Bold"
-                               FontSize="15"/>
-
-                    <TextBlock Text="{Binding ApprovalExplanation}"
-                               TextWrapping="Wrap"/>
-
-                    <TextBlock Text="{Binding ApprovalReason}"
-                               TextWrapping="Wrap"/>
-
-                    <TextBlock Text="{Binding ApprovalRiskText}"
+                    <TextBlock Text="Історія"
+                               VerticalAlignment="Center"
+                               Foreground="#8997AB"
+                               FontSize="12"
                                FontWeight="SemiBold"/>
 
-                    <TextBox Text="{Binding ProposedCommand}"
-                             IsReadOnly="True"
-                             AcceptsReturn="True"
-                             TextWrapping="Wrap"
-                             MinHeight="55"
-                             MaxHeight="130"/>
+                    <Button Grid.Column="1"
+                            Content="↻"
+                            ToolTip.Tip="Оновити історію"
+                            Classes="navButton"
+                            Command="{Binding RefreshSessionsCommand}"/>
+                </Grid>
 
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="10">
+                <!-- Список чатів -->
+                <ListBox Grid.Row="3"
+                         ItemsSource="{Binding Sessions}"
+                         SelectedItem="{Binding SelectedSession, Mode=TwoWay}"
+                         IsEnabled="{Binding CanNavigate}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="history:AgentSessionSummary">
 
-                        <Button Content="Підтвердити"
-                                Command="{Binding ApproveAgentCommand}"/>
+                            <Grid RowDefinitions="Auto,Auto"
+                                  Margin="4,7">
 
-                        <Button Content="Відхилити"
-                                Command="{Binding RejectAgentCommand}"/>
+                                <TextBlock Text="{Binding Title}"
+                                           Foreground="#E0E7F1"
+                                           FontSize="13"
+                                           FontWeight="Medium"
+                                           TextTrimming="CharacterEllipsis"/>
+
+                                <TextBlock Grid.Row="1"
+                                           Text="{Binding UpdatedAtUtc,
+                                           StringFormat='{}{0:dd.MM.yyyy HH:mm}'}"
+                                           Foreground="#8390A2"
+                                           FontSize="11"
+                                           Margin="0,4,0,0"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- Налаштування -->
+                <Border Grid.Row="4"
+                        BorderBrush="#38404B"
+                        BorderThickness="0,1,0,0"
+                        Padding="0,12,0,0">
+
+                    <StackPanel Spacing="5">
+
+                        <Button Classes="navButton"
+                                Cursor="Hand"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Command="{Binding BackToChatCommand}"
+                                Content="▤  До чату"
+                                Padding="12"/>
+
+                        <Button Classes="navButton"
+                                Cursor="Hand"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Command="{Binding OpenSettingsCommand}"
+                                Content="⚙  Налаштування"
+                                Padding="12"/>
 
                     </StackPanel>
-                </StackPanel>
-            </Border>
-        </StackPanel>
+                </Border>
 
-
-        <!-- Введення команди -->
-        <StackPanel Grid.Row="4" Spacing="6">
-            <TextBlock Text="Команда"
-                       FontWeight="SemiBold"/>
-
-            <TextBox Text="{Binding CommandText, Mode=TwoWay}"
-                     AcceptsReturn="True"
-                     TextWrapping="Wrap"
-                     Height="100"
-                     PlaceholderText="Введіть команду PowerShell або Bash..."/>
-        </StackPanel>
-
-        <!-- Кнопки -->
-        <StackPanel Grid.Row="5"
-                    Orientation="Horizontal"
-                    Spacing="10">
-            <Button Content="Виконати"
-                    Command="{Binding RunCommand}"
-                    Padding="20,10"/>
-
-            <Button Content="Зупинити"
-                    Command="{Binding CancelCommand}"
-                    Padding="20,10"/>
-
-            <Button Content="Очистити вивід"
-                    Command="{Binding ClearOutputCommand}"
-                    Padding="20,10"/>
-        </StackPanel>
-
-        <!-- Результат -->
-        <Grid Grid.Row="6"
-              RowDefinitions="Auto,*"
-              RowSpacing="8">
-
-            <TextBlock Grid.Row="0"
-                       Text="Результат виконання"
-                       FontWeight="SemiBold"/>
-
-            <TextBox Grid.Row="1"
-                     Text="{Binding OutputText}"
-                     AcceptsReturn="True"
-                     IsReadOnly="True"
-                     TextWrapping="NoWrap"
-                     FontFamily="Consolas,DejaVu Sans Mono"
-                     FontSize="13"
-                     ScrollViewer.VerticalScrollBarVisibility="Auto"
-                     ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
-        </Grid>
-
-        <!-- Статус -->
-        <Border Grid.Row="7"
-                BorderBrush="Gray"
-                BorderThickness="0,1,0,0"
-                Padding="0,12,0,0">
-
-            <TextBlock Text="{Binding StatusText}"
-                       Foreground="Gray"/>
+            </Grid>
         </Border>
+
+        <!-- CONTENT -->
+        <ContentControl Grid.Column="1"
+                        Content="{Binding CurrentPage}"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch"/>
+
     </Grid>
 </Window>

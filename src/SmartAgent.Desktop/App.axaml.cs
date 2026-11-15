@@ -40,7 +40,7 @@ public partial class App : Application
 
       desktop.MainWindow.Opened += async (_, _) =>
       {
-        await viewModel.RefreshSessionsAsync();
+        await viewModel.InitializeAsync();
       };
 
       desktop.Exit += (_, _) => _services?.Dispose();

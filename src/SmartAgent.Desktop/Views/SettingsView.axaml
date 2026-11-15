@@ -1,0 +1,128 @@
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SmartAgent.Desktop.ViewModels"
+             xmlns:interfaces="using:SmartAgent.Core.Interfaces"
+             xmlns:llm="using:SmartAgent.Core.Llm"
+             x:Class="SmartAgent.Desktop.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+    <Grid Background="#171B22"
+          RowDefinitions="Auto,*">
+
+        <Border Grid.Row="0"
+                BorderBrush="#2A303A"
+                BorderThickness="0,0,0,1"
+                Padding="30,23">
+
+            <StackPanel Spacing="5">
+                <TextBlock Text="Налаштування"
+                           FontSize="22"
+                           FontWeight="SemiBold"
+                           Foreground="#EEF2F8"/>
+
+                <TextBlock Text="Провайдер та моделі SmartAgent"
+                           FontSize="12"
+                           Foreground="#95A1B2"/>
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto">
+
+            <StackPanel MaxWidth="610"
+                        HorizontalAlignment="Center"
+                        Margin="35,35"
+                        Spacing="24">
+
+                <StackPanel Spacing="7">
+                    <TextBlock Text="Провайдер"
+                               Foreground="#DBE3EE"
+                               FontWeight="SemiBold"/>
+
+                    <ComboBox ItemsSource="{Binding Providers}"
+                              SelectedItem="{Binding SelectedProvider}"
+                              HorizontalAlignment="Stretch"
+                              MinHeight="42">
+
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="interfaces:ILlmProvider">
+                                <TextBlock Text="{Binding DisplayName}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Spacing="7">
+                    <TextBlock Text="Основна модель"
+                               Foreground="#DBE3EE"
+                               FontWeight="SemiBold"/>
+
+                    <ComboBox ItemsSource="{Binding Models}"
+                              SelectedItem="{Binding SelectedModel}"
+                              HorizontalAlignment="Stretch"
+                              MinHeight="42">
+
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="llm:ModelInfo">
+                                <TextBlock Text="{Binding DisplayName}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <Border Classes="settingsPanel"
+                        Padding="17">
+
+                    <StackPanel Spacing="7">
+                        <TextBlock Text="Модель аналізатора ризиків"
+                                   Foreground="#A6B4C5"
+                                   FontSize="12"/>
+
+                        <TextBlock Text="{Binding RiskModelName}"
+                                   Foreground="#E5EDF8"
+                                   FontWeight="SemiBold"
+                                   FontSize="15"/>
+
+                        <TextBlock Text="Вибирається автоматично для основної моделі."
+                                   TextWrapping="Wrap"
+                                   Foreground="#8593A6"
+                                   FontSize="12"/>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Spacing="9">
+                    <TextBlock Text="API-ключ"
+                               Foreground="#DBE3EE"
+                               FontWeight="SemiBold"/>
+
+                    <TextBox Text="{Binding ApiKeyInput, Mode=TwoWay}"
+                             PasswordChar="●"
+                             PlaceholderText="Введіть новий API-ключ"
+                             MinHeight="44"/>
+
+                    <TextBlock Text="{Binding KeyStatus}"
+                               Foreground="#99A9BC"
+                               FontSize="12"/>
+
+                    <TextBlock Text="Залиште поле порожнім, щоб не змінювати збережений ключ."
+                               Foreground="#8593A6"
+                               FontSize="12"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <Button Classes="primary"
+                        Content="Зберегти налаштування"
+                        Command="{Binding SaveCommand}"
+                        IsEnabled="{Binding !IsSaving}"
+                        HorizontalAlignment="Left"
+                        Padding="20,12"/>
+
+                <TextBlock Text="{Binding StatusText}"
+                           TextWrapping="Wrap"
+                           Foreground="#B6C6DB"
+                           FontSize="12"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

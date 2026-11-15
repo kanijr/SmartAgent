@@ -8,6 +8,7 @@ using SmartAgent.Core.Services;
 using SmartAgent.Core.Security;
 using SmartAgent.Infrastructure.Tools;
 using SmartAgent.Infrastructure.Persistence;
+using SmartAgent.Infrastructure.Security;
 
 namespace SmartAgent.Desktop.Bootstrap;
 
@@ -17,21 +18,21 @@ public static class ServiceRegistration
       this IServiceCollection services)
   {
     services.AddSingleton<ICommandExecutor, ProcessCommandExecutor>();
-
-    services.AddSingleton<ILlmClient, OpenAiLlmClient>();
-
-    services.AddSingleton<IAgentRiskAnalyzer, OpenAiRiskAnalyzer>();
-
     services.AddSingleton<IAgentCommandPolicy, DefaultAgentCommandPolicy>();
-
     services.AddSingleton<IReadOnlyToolExecutor, ReadOnlyToolExecutor>();
 
-    services.AddSingleton<IAgentHistoryStore, SqliteAgentHistoryStore>();
-    services.AddSingleton<AgentRunner>();
-    services.AddSingleton<IAgentService, PersistedAgentService>();
+    services.AddSingleton<ILlmProvider, OpenAiProvider>();
+    services.AddSingleton<ILlmSessionFactory, LlmSessionFactory>();
+    services.AddSingleton<ILlmSettingsStore, SqliteLlmSettingsStore>();
+    services.AddSingleton<IApiKeyVault>(_ => ApiKeyVaultFactory.Create());
 
+    services.AddSingleton<AgentRunner>();
+    services.AddSingleton<IAgentHistoryStore, SqliteAgentHistoryStore>();
+    services.AddSingleton<IAgentService, PersistedAgentService>();
     services.AddSingleton<IAgentSessionService, AgentSessionService>();
 
+    services.AddSingleton<ChatViewModel>();
+    services.AddSingleton<SettingsViewModel>();
     services.AddSingleton<MainWindowViewModel>();
 
     return services;

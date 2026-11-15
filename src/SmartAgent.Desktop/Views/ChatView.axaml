@@ -1,0 +1,211 @@
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SmartAgent.Desktop.ViewModels"
+             xmlns:models="using:SmartAgent.Desktop.Models"
+             xmlns:views="using:SmartAgent.Desktop.Views"
+             x:Class="SmartAgent.Desktop.Views.ChatView"
+             x:DataType="vm:ChatViewModel">
+
+    <UserControl.DataTemplates>
+
+        <!-- Повідомлення користувача -->
+        <DataTemplate DataType="{x:Type models:UserMessageItem}"
+                      x:DataType="models:UserMessageItem">
+
+            <Grid Margin="0,10"
+                  MaxWidth="850"
+                  HorizontalAlignment="Stretch">
+                <Border HorizontalAlignment="Right"
+                        Classes="userMessage"
+                        MaxWidth="610"
+                        Padding="15,12">
+
+                    <TextBlock Text="{Binding Text}"
+                               TextWrapping="Wrap"
+                               Foreground="#EFF3FA"
+                               FontSize="14"/>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Відповідь агента -->
+        <DataTemplate DataType="{x:Type models:AgentMessageItem}"
+                      x:DataType="models:AgentMessageItem">
+
+            <Grid Margin="0,12"
+                  MaxWidth="850"
+                  HorizontalAlignment="Stretch">
+                <StackPanel Spacing="9"
+                            HorizontalAlignment="Stretch">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="9">
+                        <TextBlock Text="✦"
+                                   Foreground="#A8C7F0"
+                                   FontSize="17"/>
+
+                        <TextBlock Text="SmartAgent"
+                                   FontWeight="SemiBold"
+                                   Foreground="#D6E0EE"/>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Text}"
+                               TextWrapping="Wrap"
+                               Foreground="#D9DFEA"
+                               FontSize="14"/>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Картка дії -->
+        <DataTemplate DataType="{x:Type vm:ActionCardViewModel}"
+                      x:DataType="vm:ActionCardViewModel">
+            <views:ActionCardView/>
+        </DataTemplate>
+
+    </UserControl.DataTemplates>
+
+    <Grid Background="#171B22"
+          RowDefinitions="Auto,*,Auto,Auto">
+
+        <!-- Заголовок -->
+        <Border Grid.Row="0"
+                BorderBrush="#2A303A"
+                BorderThickness="0,0,0,1"
+                Padding="25,16">
+
+            <Grid ColumnDefinitions="*,Auto"
+                  ColumnSpacing="16">
+
+                <StackPanel Spacing="5">
+                    <TextBlock Text="{Binding ChatTitle}"
+                               FontWeight="SemiBold"
+                               FontSize="17"
+                               Foreground="#EDF1F6"
+                               TextTrimming="CharacterEllipsis"/>
+
+                    <TextBlock Text="{Binding StatusText}"
+                               FontSize="12"
+                               Foreground="#96A4B6"/>
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Cursor="Hand"
+                        Click="SelectFolder_Click"
+                        IsEnabled="{Binding CanChangeDirectory}"
+                        Classes="directoryButton"
+                        ToolTip.Tip="{Binding WorkingDirectory}"
+                        VerticalAlignment="Center">
+
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="8">
+                        <TextBlock Text="▱"
+                                   Foreground="#A9BCD5"
+                                   FontSize="18"/>
+
+                        <TextBlock Text="{Binding WorkingDirectory}"
+                                   MaxWidth="250"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="#B9C6D8"
+                                   FontSize="12"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Переписка -->
+        <Grid Grid.Row="1">
+
+            <ScrollViewer x:Name="MessagesScroll"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+
+                <ItemsControl ItemsSource="{Binding Items}"
+                              MaxWidth="930"
+                              HorizontalAlignment="Stretch"
+                              Margin="26,24,26,36"/>
+            </ScrollViewer>
+
+            <!-- Порожній чат -->
+            <StackPanel IsVisible="{Binding IsEmpty}"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Spacing="12">
+
+                <TextBlock Text="✦"
+                           FontSize="36"
+                           TextAlignment="Center"
+                           Foreground="#9ABBE7"/>
+
+                <TextBlock Text="Що потрібно зробити?"
+                           FontSize="23"
+                           FontWeight="SemiBold"
+                           TextAlignment="Center"
+                           Foreground="#E7EDF6"/>
+
+                <TextBlock Text="Опишіть завдання для SmartAgent"
+                           TextAlignment="Center"
+                           Foreground="#96A2B2"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Невеликий індикатор -->
+        <TextBlock Grid.Row="2"
+                   Text="{Binding StatusText}"
+                   HorizontalAlignment="Center"
+                   Foreground="#8996A7"
+                   FontSize="11"
+                   Margin="15,0,15,10"/>
+
+        <!-- Поле вводу -->
+        <Border Grid.Row="3"
+                Classes="composer"
+                MaxWidth="900"
+                HorizontalAlignment="Stretch"
+                Margin="22,0,22,20"
+                Padding="14">
+
+            <Grid RowDefinitions="*,Auto"
+                  RowSpacing="10">
+
+                <TextBox x:Name="ComposerInput"
+                         Grid.Row="0"
+                         Classes="composerInput"
+                         Text="{Binding TaskText, Mode=TwoWay}"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         MinHeight="45"
+                         MaxHeight="170"
+                         MinLines="2"
+                         MaxLines="6"
+                         KeyDown="ComposerInput_KeyDown"
+                         PlaceholderText="Напишіть завдання..."/>
+
+                <Grid Grid.Row="1"
+                      ColumnDefinitions="*,Auto,Auto"
+                      ColumnSpacing="9">
+
+                    <TextBlock Text="Enter — надіслати · Shift+Enter — новий рядок"
+                               VerticalAlignment="Center"
+                               Foreground="#778497"
+                               FontSize="11"/>
+
+                    <Button Grid.Column="1"
+                            Cursor="Hand"
+                            Content="Зупинити"
+                            Command="{Binding CancelCommand}"
+                            IsVisible="{Binding IsRunning}"
+                            Classes="danger"/>
+
+                    <Button Grid.Column="1"
+                            Cursor="Hand"
+                            Content="Надіслати  ↑"
+                            Command="{Binding SendCommand}"
+                            IsVisible="{Binding !IsRunning}"
+                            Classes="primary"
+                            MinWidth="118"/>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

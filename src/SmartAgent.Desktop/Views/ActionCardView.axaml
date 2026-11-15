@@ -1,0 +1,147 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SmartAgent.Desktop.ViewModels"
+             x:Class="SmartAgent.Desktop.Views.ActionCardView"
+             x:DataType="vm:ActionCardViewModel">
+
+    <Border Classes="actionCard"
+            Padding="16"
+            Margin="0,7"
+            MaxWidth="850"
+            HorizontalAlignment="Stretch">
+
+        <StackPanel Spacing="12">
+
+            <!-- Заголовок дії -->
+            <Grid ColumnDefinitions="*,Auto"
+                  ColumnSpacing="12">
+
+                <StackPanel Orientation="Horizontal"
+                            Spacing="10">
+                    <TextBlock Text="&gt;_"
+                               Foreground="#9CB9E0"
+                               FontSize="15"
+                               FontFamily="Consolas"/>
+
+                    <TextBlock Text="{Binding Title}"
+                               FontWeight="SemiBold"
+                               Foreground="#E7ECF3"/>
+
+                    <TextBlock Text="{Binding StepNumber,
+                    StringFormat='Крок {0}'}"
+                    Foreground="#8490A2"/>
+                </StackPanel>
+
+                <TextBlock Grid.Column="1"
+                           Text="{Binding Status}"
+                           Foreground="#B1BFCE"
+                           FontSize="12"/>
+            </Grid>
+
+            <!-- Пояснення -->
+            <TextBlock Text="{Binding Explanation}"
+                       TextWrapping="Wrap"
+                       Foreground="#B9C2D0"
+                       FontSize="13"/>
+
+            <!-- Команда / інструмент -->
+            <Border Background="#151A22"
+                    CornerRadius="8"
+                    Padding="12">
+                <TextBlock Text="{Binding ActionText}"
+                           FontFamily="Consolas,DejaVu Sans Mono"
+                           FontSize="12"
+                           Foreground="#D8E5F5"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <!-- Інформація про дозвіл -->
+            <StackPanel IsVisible="{Binding HasApproval}" Spacing="8">
+
+                <Border Background="#292B32"
+                        CornerRadius="8"
+                        Padding="12">
+                    <StackPanel Spacing="7">
+                        <TextBlock Text="{Binding ApprovalStatus}"
+                                   FontWeight="SemiBold"
+                                   Foreground="#E7C68A"/>
+
+                        <TextBlock Text="{Binding ApprovalReason}"
+                                   TextWrapping="Wrap"
+                                   Foreground="#C9CED9"
+                                   FontSize="12"/>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Orientation="Horizontal"
+                            Spacing="10"
+                            IsVisible="{Binding IsAwaitingApproval}">
+
+                    <Button Content="Дозволити"
+                            Classes="primary"
+                            Command="{Binding ApproveCommand}"/>
+
+                    <Button Content="Відхилити"
+                            Classes="secondary"
+                            Command="{Binding RejectCommand}"/>
+
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Результат -->
+            <StackPanel IsVisible="{Binding HasResult}"
+                        Spacing="8">
+
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding ResultInfo}"
+                               Foreground="#96A3B5"
+                               FontSize="12"/>
+
+                    <ToggleButton Grid.Column="1"
+                                  IsVisible="{Binding HasOutput}"
+                                  IsChecked="{Binding IsExpanded}"
+                                  Content="Результат"
+                                  Classes="expandButton"/>
+                </Grid>
+
+                <StackPanel IsVisible="{Binding IsExpanded}"
+                            Spacing="10">
+
+                    <StackPanel Spacing="5"
+                                IsVisible="{Binding HasOutput}">
+
+                        <TextBlock Text="STDOUT"
+                                   Foreground="#99A8BC"
+                                   FontSize="11"/>
+
+                        <TextBox Text="{Binding StandardOutput}"
+                                 IsReadOnly="True"
+                                 AcceptsReturn="True"
+                                 TextWrapping="NoWrap"
+                                 FontFamily="Consolas,DejaVu Sans Mono"
+                                 FontSize="12"
+                                 MinHeight="50"
+                                 MaxHeight="260"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+
+                        <TextBlock Text="STDERR"
+                                   Foreground="#D89A9A"
+                                   FontSize="11"/>
+
+                        <TextBox Text="{Binding StandardError}"
+                                 IsReadOnly="True"
+                                 AcceptsReturn="True"
+                                 TextWrapping="NoWrap"
+                                 FontFamily="Consolas,DejaVu Sans Mono"
+                                 FontSize="12"
+                                 MaxHeight="200"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+
+        </StackPanel>
+    </Border>
+</UserControl>
