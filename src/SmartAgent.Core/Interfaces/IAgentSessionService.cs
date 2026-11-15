@@ -10,4 +10,8 @@ public interface IAgentSessionService
   Task<IReadOnlyList<AgentHistoryEvent>> GetEventsAsync(
       Guid sessionId,
       CancellationToken cancellationToken = default);
+
+  Task<IReadOnlyList<AgentHistoryRun>> GetRunsAsync(
+      Guid sessionId,
+      CancellationToken cancellationToken = default);
 }

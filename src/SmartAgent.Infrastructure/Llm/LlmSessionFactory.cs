@@ -9,8 +9,6 @@ public sealed class LlmSessionFactory : ILlmSessionFactory
   private readonly ILlmSettingsStore _settingsStore;
   private readonly IApiKeyVault _vault;
   private readonly IReadOnlyDictionary<string, ILlmProvider> _providers;
-  private (LlmSettings Key, LlmSession Value)? _cache;
-
   public LlmSessionFactory(ILlmSettingsStore settingsStore, IApiKeyVault vault, IEnumerable<ILlmProvider> providers)
   {
     _settingsStore = settingsStore;
@@ -26,9 +24,6 @@ public sealed class LlmSessionFactory : ILlmSessionFactory
     if (settings is null)
       throw new InvalidOperationException(
           "LLM не налаштовано. Спочатку вибери моделі та API-ключ.");
-
-    if (_cache is { } c && c.Key == settings)
-      return c.Value;
 
     string? agentKey = await _vault.ReadAsync(
             settings.CredentialId,
@@ -48,8 +43,6 @@ public sealed class LlmSessionFactory : ILlmSessionFactory
       provider.CreateRiskAnalyzer(model, agentKey),
       settings
       );
-
-    _cache = (settings, session);
 
     return session;
   }

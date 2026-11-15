@@ -278,6 +278,53 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
   }
 
 
+  public async Task<IReadOnlyList<AgentHistoryRun>> GetRunsAsync(
+      Guid sessionId,
+      CancellationToken cancellationToken = default)
+  {
+    return await ExecuteDbAsync<IReadOnlyList<AgentHistoryRun>>(
+        connection =>
+        {
+          using var command = connection.CreateCommand();
+
+          command.CommandText = """
+                SELECT
+                    Id,
+                    SessionId,
+                    UserTask,
+                    Status,
+                    Summary,
+                    StartedAtUtc,
+                    FinishedAtUtc
+                FROM Runs
+                WHERE SessionId = $sessionId
+                ORDER BY StartedAtUtc ASC, rowid ASC;
+                """;
+
+          command.Parameters.AddWithValue("$sessionId", sessionId.ToString());
+
+          var runs = new List<AgentHistoryRun>();
+
+          using var reader = command.ExecuteReader();
+
+          while (reader.Read())
+          {
+            runs.Add(new AgentHistoryRun(
+                Guid.Parse(reader.GetString(0)),
+                Guid.Parse(reader.GetString(1)),
+                reader.GetString(2),
+                reader.GetString(3),
+                reader.IsDBNull(4) ? null : reader.GetString(4),
+                ParseDate(reader.GetString(5)),
+                reader.IsDBNull(6) ? null : ParseDate(reader.GetString(6))
+            ));
+          }
+
+          return runs;
+        },
+        cancellationToken);
+  }
+
 
   private async Task AppendEventAsync(
       Guid runId,

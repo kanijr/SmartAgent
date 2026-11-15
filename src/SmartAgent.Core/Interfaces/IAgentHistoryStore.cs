@@ -10,7 +10,9 @@ public interface IAgentHistoryStore
   Task<AgentHistoryRunIds> BeginRunAsync(
       AgentRequest request,
       CancellationToken cancellationToken = default);
-
+  Task<IReadOnlyList<AgentHistoryRun>> GetRunsAsync(
+    Guid sessionId,
+    CancellationToken cancellationToken = default);
   Task AppendProgressAsync(
       Guid runId,
       AgentProgress progress,

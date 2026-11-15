@@ -60,7 +60,7 @@ public sealed class AgentRunner : IAgentService
       IAgentInteraction interaction,
       CancellationToken cancellationToken)
   {
-    var llm = await _llmFactory.CreateAsync();
+    var llm = await _llmFactory.CreateAsync(cancellationToken);
     var history = request.History.ToList();
 
     for (int number = 1; number <= MaxDecisions; number++)
