@@ -19,7 +19,10 @@ public partial class MainWindowViewModel : ViewModelBase
   { get; } = new();
 
   [ObservableProperty]
+  [NotifyPropertyChangedFor(nameof(IsSettingsOpen))]
   private object currentPage;
+
+  public bool IsSettingsOpen => CurrentPage == Settings;
 
   [ObservableProperty]
   private AgentSessionSummary? selectedSession;
@@ -54,7 +57,7 @@ public partial class MainWindowViewModel : ViewModelBase
   {
     await RefreshInternalAsync(
         preferredSessionId: null,
-        selectMostRecent: true);
+        selectMostRecent: false);
   }
 
   partial void OnSelectedSessionChanged(
@@ -76,8 +79,7 @@ public partial class MainWindowViewModel : ViewModelBase
     }
     catch (Exception ex)
     {
-      Chat.StatusText =
-          $"Не вдалося відкрити сесію: {ex.Message}";
+      Chat.StatusText = $"Не вдалося відкрити сесію: {ex.Message}";
     }
   }
 
@@ -117,8 +119,7 @@ public partial class MainWindowViewModel : ViewModelBase
     }
     catch (Exception ex)
     {
-      Chat.StatusText =
-          $"Не вдалося оновити сесії: {ex.Message}";
+      Chat.StatusText = $"Не вдалося оновити сесії: {ex.Message}";
     }
   }
 
@@ -132,8 +133,7 @@ public partial class MainWindowViewModel : ViewModelBase
     }
     catch (Exception ex)
     {
-      Chat.StatusText =
-          $"Не вдалося оновити історію: {ex.Message}";
+      Chat.StatusText = $"Не вдалося оновити історію: {ex.Message}";
     }
   }
 

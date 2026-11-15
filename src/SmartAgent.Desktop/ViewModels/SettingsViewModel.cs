@@ -96,7 +96,7 @@ public partial class SettingsViewModel : ViewModelBase
 
       SelectedModel = Models.FirstOrDefault(
           m => m.Id == _savedSettings?.ModelId)
-          ?? Models.FirstOrDefault();
+          ?? Models.LastOrDefault();
 
       KeyStatus = _savedSettings is null
           ? "API-ключ ще не налаштовано"
@@ -106,8 +106,7 @@ public partial class SettingsViewModel : ViewModelBase
     }
     catch (Exception ex)
     {
-      StatusText =
-          $"Не вдалося завантажити налаштування: {ex.Message}";
+      StatusText = $"Не вдалося завантажити налаштування: {ex.Message}";
     }
   }
 
@@ -172,12 +171,12 @@ public partial class SettingsViewModel : ViewModelBase
         catch
         {
         }
+        KeyStatus = "API-ключ налаштовано";
       }
 
       _savedSettings = settings;
 
       ApiKeyInput = "";
-      KeyStatus = "API-ключ налаштовано";
       StatusText = "Налаштування успішно збережено.";
     }
     catch (Exception ex)
@@ -194,8 +193,7 @@ public partial class SettingsViewModel : ViewModelBase
         }
       }
 
-      StatusText =
-          $"Не вдалося зберегти налаштування: {ex.Message}";
+      StatusText = $"Не вдалося зберегти налаштування: {ex.Message}";
     }
     finally
     {

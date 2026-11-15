@@ -16,6 +16,12 @@ public partial class ChatView : UserControl
   public ChatView()
   {
     InitializeComponent();
+
+    ComposerInput.AddHandler(
+        KeyDownEvent,
+        ComposerInput_KeyDown,
+        RoutingStrategies.Tunnel);
+
     DataContextChanged += (_, _) =>
     {
       DetachItems();

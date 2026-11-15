@@ -91,15 +91,16 @@
                     </StackPanel>
                 </Border>
 
-                <StackPanel Spacing="9">
+                <StackPanel Spacing="9"  Width="350">
                     <TextBlock Text="API-ключ"
                                Foreground="#DBE3EE"
                                FontWeight="SemiBold"/>
 
                     <TextBox Text="{Binding ApiKeyInput, Mode=TwoWay}"
-                             PasswordChar="●"
+                             Classes="revealPasswordButton"
+                             PasswordChar="•"
                              PlaceholderText="Введіть новий API-ключ"
-                             MinHeight="44"/>
+                             HorizontalAlignment="Stretch"/>
 
                     <TextBlock Text="{Binding KeyStatus}"
                                Foreground="#99A9BC"
