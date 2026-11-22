@@ -4,7 +4,8 @@ namespace SmartAgent.Core.Security;
 public enum RiskVerdict
 {
   ProceedToApproval,
-  Block
+  Block,
+  AskUser
 }
 
 public enum RiskSeverity

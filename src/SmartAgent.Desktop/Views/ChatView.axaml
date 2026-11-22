@@ -3,10 +3,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SmartAgent.Desktop.ViewModels"
              xmlns:models="using:SmartAgent.Desktop.Models"
+             xmlns:md="https://github.com/whistyun/Markdown.Avalonia"
+             xmlns:ctxt="clr-namespace:ColorTextBlock.Avalonia;assembly=ColorTextBlock.Avalonia"
              xmlns:views="using:SmartAgent.Desktop.Views"
              x:Class="SmartAgent.Desktop.Views.ChatView"
              x:DataType="vm:ChatViewModel">
-
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="InlineCodeForeground" Color="#88C0D0"/>
+        <SolidColorBrush x:Key="InlineCodeBackground" Color="#663B4252"/>
+    </UserControl.Resources>
     <UserControl.DataTemplates>
 
         <!-- Повідомлення користувача -->
@@ -49,10 +54,51 @@
                                    Foreground="#D6E0EE"/>
                     </StackPanel>
 
-                    <SelectableTextBlock Text="{Binding Text}"
-                                         TextWrapping="Wrap"
-                                         Foreground="#D9DFEA"
-                                         FontSize="14"/>
+                    <md:MarkdownScrollViewer
+                        Markdown="{Binding Text}"
+                        SelectionEnabled="True"
+                        Cursor="IBeam"
+                        AttachedToVisualTree="OnMdAttached">
+
+                        <md:MarkdownScrollViewer.Styles>
+                            <!-- Базовий текст (абзаци, списки, заголовки) -->
+                            <!-- <Style Selector="md|MarkdownScrollViewer ctxt|CTextBlock">
+                            <Setter Property="IsHitTestVisible" Value="False"/>
+                            </Style> -->
+                            <Style Selector="ctxt|CTextBlock">
+                                <Setter Property="Foreground" Value="#D9DFEA"/>
+                                <Setter Property="FontSize" Value="14"/>
+                            </Style>
+
+                            <!-- Заголовки (вбудований стиль робить їх чорними) -->
+                            <Style Selector="ctxt|CTextBlock.Heading1, ctxt|CTextBlock.Heading2, ctxt|CTextBlock.Heading3, ctxt|CTextBlock.Heading4">
+                                <Setter Property="Foreground" Value="#ECEFF4"/>
+                            </Style>
+
+                            <!-- Фон для багаторядкового блоку коду (```) -->
+                            <Style Selector="Border.CodeBlock">
+                                <Setter Property="Background" Value="#1E222A"/>
+                                <Setter Property="BorderBrush" Value="#2E3440"/>
+                                <Setter Property="BorderThickness" Value="1"/>
+                                <Setter Property="CornerRadius" Value="8"/>
+                                <Setter Property="Padding" Value="12,6"/>
+                                <Setter Property="Margin" Value="0,6"/>
+                            </Style>
+
+                            <!-- Текст усередині багаторядкового блоку коду -->
+                            <Style Selector="Border.CodeBlock TextBlock">
+                                <Setter Property="Foreground" Value="#E5E9F0"/>
+                                <Setter Property="FontFamily" Value="Cascadia Code, Consolas, Monospace"/>
+                                <Setter Property="FontSize" Value="13"/>
+                            </Style>
+
+                            <!-- Цитати (>) -->
+                            <Style Selector="Border.Blockquote">
+                                <Setter Property="Background" Value="#1B1F27"/>
+                                <Setter Property="BorderBrush" Value="#4C566A"/>
+                            </Style>
+                        </md:MarkdownScrollViewer.Styles>
+                    </md:MarkdownScrollViewer>
                 </StackPanel>
             </Grid>
         </DataTemplate>

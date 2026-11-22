@@ -1,10 +1,13 @@
-
 using System.Collections.Specialized;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using ColorTextBlock.Avalonia;
 using SmartAgent.Desktop.ViewModels;
 
 namespace SmartAgent.Desktop.Views;
@@ -31,6 +34,51 @@ public partial class ChatView : UserControl
     AttachedToVisualTree += (_, _) => AttachItems();
     DetachedFromVisualTree += (_, _) => DetachItems();
   }
+  private void OnMdAttached(object? sender, VisualTreeAttachmentEventArgs e)
+  {
+    if (sender is not Control md)
+      return;
+
+    md.PropertyChanged -= OnMdPropertyChanged;
+    md.PropertyChanged += OnMdPropertyChanged;
+
+    SchedulePatch(md);
+  }
+
+  private void OnMdPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+  {
+    if (sender is Control md && e.Property.Name == "Markdown")
+      SchedulePatch(md);
+  }
+
+  private void SchedulePatch(Control md)
+  {
+    Dispatcher.UIThread.Post(() => PatchInline(md), DispatcherPriority.Loaded);
+
+    DispatcherTimer.RunOnce(() => PatchInline(md), TimeSpan.FromMilliseconds(150));
+  }
+
+  private void PatchInline(Control md)
+  {
+    var fg = FindBrush("InlineCodeForeground");
+    var bg = FindBrush("InlineCodeBackground");
+
+    foreach (var tb in md.GetVisualDescendants().OfType<CTextBlock>())
+    {
+      foreach (var code in tb.Content.OfType<CCode>())
+      {
+        if (fg is not null && code.Foreground != fg)
+          code.SetCurrentValue(CInline.ForegroundProperty, fg);
+        if (bg is not null && code.Background != bg)
+          code.SetCurrentValue(CInline.BackgroundProperty, bg);
+      }
+    }
+  }
+
+  private IBrush? FindBrush(string key) =>
+      this.TryFindResource(key, ActualThemeVariant, out var value)
+          ? value as IBrush
+          : null;
 
   private void AttachItems()
   {
