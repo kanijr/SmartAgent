@@ -11,7 +11,7 @@ public sealed class ProcessCommandExecutor : ICommandExecutor
   private const int OutputLimit = 16_000;
 
   private static readonly TimeSpan DefaultTimeout =
-      TimeSpan.FromSeconds(60);
+      TimeSpan.FromSeconds(360);
 
   public async Task<CommandExecutionResult> ExecuteAsync(
         ShellCommand command,

@@ -7,7 +7,7 @@ namespace SmartAgent.Core.Services;
 
 public sealed class AgentRunner : IAgentService
 {
-  private const int MaxDecisions = 12;
+  private const int MaxDecisions = 50;
   private readonly ILlmSessionFactory _llmFactory;
   private readonly ICommandExecutor _executor;
   private readonly IAgentCommandPolicy _commandPolicy;
@@ -112,7 +112,7 @@ public sealed class AgentRunner : IAgentService
             {
               return new AgentRunResult(
                   AgentRunStatus.Blocked,
-                  $"Команду заблоковано: {review.Reason}",
+                  $"Команду заблоковано політикою: {review.DenialReason}",
                   history.ToArray());
             }
 
@@ -146,50 +146,32 @@ public sealed class AgentRunner : IAgentService
                 return new AgentRunResult(
                     AgentRunStatus.Blocked,
                     "Не вдалося виконати перевірку ризиків: " + ex.Message +
-                    " Команду не запущено.",
+                    " Виконання заблоковано.",
                     history.ToArray());
               }
+
+              await interaction.ReportAsync(
+                  new AgentProgress(
+                      AgentProgressKind.RiskAssessed,
+                      number,
+                      "Оцінку безпеки отримано.",
+                      Decision: decision,
+                      Assessment: assessment),
+                  cancellationToken);
 
               if (assessment.Verdict == RiskVerdict.Block)
               {
                 return new AgentRunResult(
                     AgentRunStatus.Blocked,
-                    $"Команду заблоковано аналізатором.\n" +
-                    $"Причина: {assessment.Reason}\n" +
-                    $"Можливі наслідки: {assessment.Impact}",
+                    $"Команду заблоковано аналізатором ризиків.",
                     history.ToArray());
               }
-
-              if (assessment.Verdict == RiskVerdict.AskUser)
-              {
-                return new AgentRunResult(
-                    AgentRunStatus.NeedsUserInput,
-                    $"Потрібне уточнення перед виконанням:\n" +
-                    $"{assessment.Reason}\n\n" +
-                    $"Запропонована команда:\n{decision.Command}",
-                    history.ToArray());
-              }
-
-              CommandRisk effectiveRisk =
-                  assessment.Severity is RiskSeverity.High
-                      or RiskSeverity.Critical
-                      ? CommandRisk.Elevated
-                      : review.Risk;
-
-              var finalReview = review with
-              {
-                Risk = effectiveRisk,
-                Reason =
-                      $"{review.Reason}\n\n" +
-                      $"Контекстний аналіз: {assessment.Reason}\n" +
-                      $"Можливі наслідки: {assessment.Impact}\n" +
-                      $"Рівень ризику: {assessment.Severity}"
-              };
 
               bool approved =
                   await interaction.ConfirmCommandAsync(
                       decision,
-                      finalReview,
+                      review,
+                      assessment,
                       cancellationToken);
 
               if (!approved)
@@ -257,13 +239,13 @@ public sealed class AgentRunner : IAgentService
             {
               var review = new CommandReview(
                   CommandPermission.RequireApproval,
-                  CommandRisk.Unknown,
-                  "Вміст файлу буде передано до зовнішньої LLM.");
+                  CommandSignal.None);
 
               bool approved =
                   await interaction.ConfirmCommandAsync(
                       decision,
                       review,
+                      null,
                       cancellationToken);
 
               if (!approved)

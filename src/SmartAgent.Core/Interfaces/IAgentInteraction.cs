@@ -8,6 +8,7 @@ public interface IAgentInteraction
   Task<bool> ConfirmCommandAsync(
       AgentDecision decision,
       CommandReview review,
+      RiskAssessment? assessment,
       CancellationToken cancellationToken);
 
   Task ReportAsync(

@@ -23,6 +23,7 @@ public interface IAgentHistoryStore
       int stepNumber,
       AgentDecision decision,
       CommandReview review,
+      RiskAssessment? assessment,
       bool? approved,
       CancellationToken cancellationToken = default);
 

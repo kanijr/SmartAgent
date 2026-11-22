@@ -1,4 +1,6 @@
 
+using SmartAgent.Core.Security;
+
 namespace SmartAgent.Core.Agent;
 
 public enum AgentProgressKind
@@ -6,7 +8,8 @@ public enum AgentProgressKind
   Planning,
   RiskAnalysis,
   ActionProposed,
-  CommandCompleted
+  CommandCompleted,
+  RiskAssessed
 }
 
 public sealed record AgentProgress(
@@ -14,5 +17,6 @@ public sealed record AgentProgress(
     int StepNumber,
     string Message,
     AgentDecision? Decision = null,
-    AgentStep? Step = null
+    AgentStep? Step = null,
+    RiskAssessment? Assessment = null
 );

@@ -396,6 +396,7 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
       int stepNumber,
       AgentDecision decision,
       CommandReview review,
+      RiskAssessment? assessment,
       bool? approved,
       CancellationToken cancellationToken = default)
   {
@@ -411,6 +412,7 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
         {
           decision,
           review,
+          assessment,
           approved
         },
         JsonOptions);

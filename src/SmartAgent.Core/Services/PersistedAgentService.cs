@@ -146,6 +146,7 @@ public sealed class PersistedAgentService : IAgentService
     public async Task<bool> ConfirmCommandAsync(
         AgentDecision decision,
         CommandReview review,
+        RiskAssessment? assessment,
         CancellationToken cancellationToken)
     {
       await _history.AppendApprovalAsync(
@@ -153,12 +154,14 @@ public sealed class PersistedAgentService : IAgentService
           _stepNumber,
           decision,
           review,
+          assessment,
           null,
           cancellationToken);
 
       bool approved = await _inner.ConfirmCommandAsync(
           decision,
           review,
+          assessment,
           cancellationToken);
 
       await _history.AppendApprovalAsync(
@@ -166,8 +169,9 @@ public sealed class PersistedAgentService : IAgentService
           _stepNumber,
           decision,
           review,
+          assessment,
           approved,
-          cancellationToken);
+          CancellationToken.None);
 
       return approved;
     }

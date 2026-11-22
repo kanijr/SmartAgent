@@ -39,39 +39,87 @@
             </Grid>
 
             <!-- Пояснення -->
-            <TextBlock Text="{Binding Explanation}"
-                       TextWrapping="Wrap"
-                       Foreground="#B9C2D0"
-                       FontSize="13"/>
+            <SelectableTextBlock Text="{Binding Explanation}"
+                                 IsVisible="{Binding ShowExplanation}"
+                                 TextWrapping="Wrap"
+                                 Foreground="#B9C2D0"
+                                 FontSize="13"/>
 
             <!-- Команда / інструмент -->
             <Border Background="#151A22"
                     CornerRadius="8"
                     Padding="12">
-                <TextBlock Text="{Binding ActionText}"
-                           FontFamily="Consolas,DejaVu Sans Mono"
-                           FontSize="12"
-                           Foreground="#D8E5F5"
-                           TextWrapping="Wrap"/>
+                <SelectableTextBlock Text="{Binding ActionText}"
+                                     FontFamily="Consolas,DejaVu Sans Mono"
+                                     FontSize="12"
+                                     Foreground="#D8E5F5"
+                                     TextWrapping="Wrap"/>
             </Border>
 
-            <!-- Інформація про дозвіл -->
-            <StackPanel IsVisible="{Binding HasApproval}" Spacing="8">
+            <!-- Структурована оцінка аналізатора -->
+            <Border IsVisible="{Binding HasRiskAssessment}"
+                    Background="#292B32"
+                    CornerRadius="8"
+                    Padding="12">
 
-                <Border Background="#292B32"
-                        CornerRadius="8"
-                        Padding="12">
-                    <StackPanel Spacing="7">
-                        <TextBlock Text="{Binding ApprovalStatus}"
-                                   FontWeight="SemiBold"
-                                   Foreground="#E7C68A"/>
+                <StackPanel Spacing="9">
 
-                        <TextBlock Text="{Binding ApprovalReason}"
-                                   TextWrapping="Wrap"
-                                   Foreground="#C9CED9"
-                                   FontSize="12"/>
+                    <SelectableTextBlock Text="{Binding RiskLevelText}"
+                                         Foreground="#E7C68A"
+                                         FontWeight="SemiBold"
+                                         FontSize="12"/>
+
+                    <SelectableTextBlock Text="{Binding AnalysisReason}"
+                                         TextWrapping="Wrap"
+                                         Foreground="#DFE5EE"
+                                         FontSize="13"/>
+
+                    <StackPanel IsVisible="{Binding HasRiskImpact}"
+                                Spacing="5">
+
+                        <SelectableTextBlock Text="Можливий ризик"
+                                             Foreground="#D6A7A1"
+                                             FontSize="12"
+                                             FontWeight="SemiBold"/>
+
+                        <SelectableTextBlock Text="{Binding RiskImpact}"
+                                             TextWrapping="Wrap"
+                                             Foreground="#C9CED9"
+                                             FontSize="12"/>
                     </StackPanel>
-                </Border>
+
+                </StackPanel>
+            </Border>
+
+            <!-- Повідомлення про блокування політикою
+            або технічну проблему -->
+            <Border IsVisible="{Binding HasSecurityNotice}"
+                    Background="#33292D"
+                    CornerRadius="8"
+                    Padding="12">
+
+                <SelectableTextBlock Text="{Binding SecurityNotice}"
+                                     TextWrapping="Wrap"
+                                     Foreground="#E3BEC0"
+                                     FontSize="12"/>
+            </Border>
+
+            <!-- Підтвердження користувача -->
+            <StackPanel IsVisible="{Binding HasApproval}"
+                        Spacing="9">
+
+                <TextBlock Text="{Binding ApprovalStatus}"
+                           Foreground="#B8C7DB"
+                           FontSize="12"
+                           FontWeight="SemiBold"/>
+
+                <!-- Окреме попередження для read_file -->
+                <SelectableTextBlock
+                    IsVisible="{Binding IsReadFileAction}"
+                    Text="Вміст файлу буде передано до зовнішньої LLM."
+                    TextWrapping="Wrap"
+                    Foreground="#A9B6C6"
+                    FontSize="12"/>
 
                 <StackPanel Orientation="Horizontal"
                             Spacing="10"
@@ -87,6 +135,7 @@
 
                 </StackPanel>
             </StackPanel>
+
 
             <!-- Результат -->
             <StackPanel IsVisible="{Binding HasResult}"

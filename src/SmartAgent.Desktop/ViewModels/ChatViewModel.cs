@@ -191,13 +191,19 @@ public partial class ChatViewModel : ViewModelBase, IAgentInteraction
 
     var root = document.RootElement;
 
-    var review = root.GetProperty("review")
-        .Deserialize<CommandReview>(JsonOptions);
-
-    if (review is null ||
-        !actions.TryGetValue(entry.StepNumber, out var card))
+    if (!actions.TryGetValue(
+        entry.StepNumber, out var card))
     {
       return;
+    }
+
+    RiskAssessment? assessment = null;
+
+    if (root.TryGetProperty("assessment", out var element) &&
+        element.ValueKind == JsonValueKind.Object)
+    {
+      assessment = element.Deserialize<RiskAssessment>(
+          JsonOptions);
     }
 
     bool? approved = entry.Kind switch
@@ -207,7 +213,7 @@ public partial class ChatViewModel : ViewModelBase, IAgentInteraction
       _ => null
     };
 
-    card.SetApproval(review, approved);
+    card.SetApproval(assessment, approved);
   }
 
   private void ApplyProgress(
@@ -251,6 +257,19 @@ public partial class ChatViewModel : ViewModelBase, IAgentInteraction
               progress.StepNumber, out var card))
           {
             card.Complete(progress.Step);
+          }
+
+          break;
+        }
+
+      case AgentProgressKind.RiskAssessed:
+        {
+          if (progress.Assessment is not null &&
+              actions.TryGetValue(
+                  progress.StepNumber,
+                  out var card))
+          {
+            card.SetRiskAssessment(progress.Assessment);
           }
 
           break;
@@ -385,6 +404,7 @@ public partial class ChatViewModel : ViewModelBase, IAgentInteraction
   public async Task<bool> ConfirmCommandAsync(
       AgentDecision decision,
       CommandReview review,
+      RiskAssessment? assessment,
       CancellationToken cancellationToken)
   {
     ActionCardViewModel? card = null;
@@ -404,6 +424,6 @@ public partial class ChatViewModel : ViewModelBase, IAgentInteraction
     });
 
     return await card!.RequestApprovalAsync(
-        review, cancellationToken);
+        assessment, cancellationToken);
   }
 }

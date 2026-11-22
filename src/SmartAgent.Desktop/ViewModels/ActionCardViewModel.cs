@@ -22,7 +22,28 @@ public partial class ActionCardViewModel : ObservableObject
   private string status = "Запропоновано";
 
   [ObservableProperty]
-  private string approvalReason = "";
+  private string analysisReason = "";
+
+  [ObservableProperty]
+  private string riskImpact = "";
+
+  [ObservableProperty]
+  private string riskLevelText = "";
+
+  [ObservableProperty]
+  private bool hasRiskAssessment;
+
+  [ObservableProperty]
+  private bool hasRiskImpact;
+
+  [ObservableProperty]
+  private string securityNotice = "";
+
+  [ObservableProperty]
+  private bool hasSecurityNotice;
+
+  public bool IsReadFileAction =>
+      Decision.Type == AgentActionType.ReadFile;
 
   [ObservableProperty]
   private string approvalStatus = "";
@@ -80,11 +101,13 @@ public partial class ActionCardViewModel : ObservableObject
   }
 
   public void SetApproval(
-      CommandReview review,
+      RiskAssessment? assessment,
       bool? approved)
   {
+    if (assessment is not null)
+      SetRiskAssessment(assessment);
+
     HasApproval = true;
-    ApprovalReason = review.Reason;
 
     if (approved is null)
     {
@@ -101,6 +124,34 @@ public partial class ActionCardViewModel : ObservableObject
           ? "Дозволено"
           : "Відхилено";
     }
+  }
+  public bool ShowExplanation =>
+    !HasRiskAssessment &&
+    !string.IsNullOrWhiteSpace(Explanation);
+
+  partial void OnHasRiskAssessmentChanged(bool value)
+  {
+    OnPropertyChanged(nameof(ShowExplanation));
+  }
+
+  public void SetRiskAssessment(RiskAssessment assessment)
+  {
+    HasRiskAssessment = true;
+
+    AnalysisReason = assessment.Reason;
+    RiskImpact = assessment.Impact;
+
+    HasRiskImpact =
+        !string.IsNullOrWhiteSpace(assessment.Impact);
+
+    RiskLevelText = assessment.Severity switch
+    {
+      RiskSeverity.Low => "Ризик: низький",
+      RiskSeverity.Medium => "Ризик: помірний",
+      RiskSeverity.High => "Ризик: високий",
+      RiskSeverity.Critical => "Ризик: критичний",
+      _ => "Ризик не визначено"
+    };
   }
 
   public void Complete(AgentStep step)
@@ -145,21 +196,18 @@ public partial class ActionCardViewModel : ObservableObject
       "Faulted" => "Перервано помилкою",
       _ => "Не виконано"
     };
-    if (runStatus is "Blocked" or "NeedsUserInput")
+
+    if ((runStatus is "Blocked" or "NeedsUserInput") &&
+        !HasRiskAssessment &&
+        !string.IsNullOrWhiteSpace(reason))
     {
-      HasApproval = true;
-
-      ApprovalStatus = runStatus == "Blocked"
-          ? "Дію заблоковано"
-          : "Потрібне уточнення";
-
-      if (!string.IsNullOrWhiteSpace(reason))
-        ApprovalReason = reason;
+      SecurityNotice = reason;
+      HasSecurityNotice = true;
     }
   }
 
   public async Task<bool> RequestApprovalAsync(
-      CommandReview review,
+      RiskAssessment? assessment,
       CancellationToken cancellationToken)
   {
     var pending = new TaskCompletionSource<bool>(
@@ -172,7 +220,7 @@ public partial class ActionCardViewModel : ObservableObject
 
       _approval = pending;
       IsAwaitingApproval = true;
-      SetApproval(review, null);
+      SetApproval(assessment, null);
     });
 
     try
@@ -182,7 +230,7 @@ public partial class ActionCardViewModel : ObservableObject
 
       await Dispatcher.UIThread.InvokeAsync(() =>
       {
-        SetApproval(review, approved);
+        SetApproval(assessment, approved);
       });
 
       return approved;

@@ -23,31 +23,52 @@ public sealed class DefaultAgentCommandPolicy
             "pwd"
       };
 
-
-  private static readonly Regex RiskIndicators = new(
-      @"\b(Remove-Item|Clear-Content|Format-Volume|" +
-      @"Stop-Computer|Restart-Computer|Set-MpPreference|" +
-      @"sudo|rm|mkfs|dd|curl|wget|Invoke-Expression|" +
-      @"Invoke-WebRequest|Invoke-RestMethod|" +
-      @"git\s+push|git\s+reset|npm\s+install|" +
-      @"pip\s+install|dotnet\s+build)\b",
-      RegexOptions.IgnoreCase |
-      RegexOptions.CultureInvariant |
-      RegexOptions.Compiled,
-      TimeSpan.FromMilliseconds(100));
+  private static readonly (
+      CommandSignal Signal,
+      Regex Pattern)[] Indicators =
+  [
+      (
+            CommandSignal.FileDeletion,
+            CreateRegex(@"\b(Remove-Item|Clear-Content|Format-Volume|rm|mkfs|dd)\b")
+        ),
+        (
+            CommandSignal.NetworkAccess,
+            CreateRegex(@"\b(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod)\b")
+        ),
+        (
+            CommandSignal.PackageInstallation,
+            CreateRegex(@"\b(?:npm\s+install|pip\s+install)\b")
+        ),
+        (
+            CommandSignal.DynamicExecution,
+            CreateRegex(@"\b(Invoke-Expression|iex)\b")
+        ),
+        (
+            CommandSignal.PrivilegeChange,
+            CreateRegex(@"\bsudo\b")
+        ),
+        (
+            CommandSignal.GitModification,
+            CreateRegex(@"\bgit\s+(?:push|reset)\b")
+        ),
+        (
+            CommandSignal.BuildExecution,
+            CreateRegex(@"\bdotnet\s+build\b")
+        ),
+        (
+            CommandSignal.SystemModification,
+            CreateRegex(
+                @"\b(?:Format-Volume|Stop-Computer|Restart-Computer|Set-MpPreference|mkfs|dd)\b")
+        )
+  ];
 
   public CommandReview Evaluate(ShellCommand command)
   {
     if (string.IsNullOrWhiteSpace(command.Text))
-    {
       return Deny("Порожня команда.");
-    }
 
     if (command.Text.Length > MaxCommandLength)
-    {
-      return Deny(
-          "Команда перевищує дозволений розмір.");
-    }
+      return Deny("Команда перевищує дозволений розмір.");
 
     if (command.Text.Any(c =>
         char.IsControl(c) &&
@@ -55,15 +76,13 @@ public sealed class DefaultAgentCommandPolicy
         c != '\n' &&
         c != '\t'))
     {
-      return Deny(
-          "Команда містить недопустимі керівні символи.");
+      return Deny("Команда містить недопустимі керівні символи.");
     }
 
     if (string.IsNullOrWhiteSpace(command.WorkingDirectory) ||
         !Directory.Exists(command.WorkingDirectory))
     {
-      return Deny(
-          "Робочий каталог не існує.");
+      return Deny("Робочий каталог не існує.");
     }
 
     string text = command.Text.Trim();
@@ -77,31 +96,44 @@ public sealed class DefaultAgentCommandPolicy
     {
       return new CommandReview(
           CommandPermission.AutoAllow,
-          CommandRisk.Low,
-          "Команда входить до точного списку " +
-          "автоматично дозволених операцій.");
+          CommandSignal.None);
     }
 
-    bool elevatedRisk = RiskIndicators.IsMatch(text);
+    CommandSignal signals = CommandSignal.None;
+
+    foreach (var (signal, pattern) in Indicators)
+    {
+      try
+      {
+        if (pattern.IsMatch(text))
+          signals |= signal;
+      }
+      catch (RegexMatchTimeoutException)
+      {
+        signals |= signal;
+      }
+    }
 
     return new CommandReview(
         CommandPermission.RequireApproval,
-        elevatedRisk
-            ? CommandRisk.Elevated
-            : CommandRisk.Unknown,
-        elevatedRisk
-            ? "Команда може виконувати системні зміни, " +
-              "запускати код або звертатися до мережі. " +
-              "Необхідна перевірка користувачем."
-            : "Це довільна Shell-команда. Її безпечність " +
-              "не підтверджена, тому потрібен дозвіл.");
+        signals);
   }
 
   private static CommandReview Deny(string reason)
   {
     return new CommandReview(
         CommandPermission.Deny,
-        CommandRisk.Elevated,
+        CommandSignal.None,
         reason);
+  }
+
+  private static Regex CreateRegex(string pattern)
+  {
+    return new Regex(
+        pattern,
+        RegexOptions.IgnoreCase |
+        RegexOptions.CultureInvariant |
+        RegexOptions.Compiled,
+        TimeSpan.FromMilliseconds(100));
   }
 }

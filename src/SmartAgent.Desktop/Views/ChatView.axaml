@@ -21,10 +21,10 @@
                         MaxWidth="610"
                         Padding="15,12">
 
-                    <TextBlock Text="{Binding Text}"
-                               TextWrapping="Wrap"
-                               Foreground="#EFF3FA"
-                               FontSize="14"/>
+                    <SelectableTextBlock Text="{Binding Text}"
+                                         TextWrapping="Wrap"
+                                         Foreground="#EFF3FA"
+                                         FontSize="14"/>
                 </Border>
             </Grid>
         </DataTemplate>
@@ -49,10 +49,10 @@
                                    Foreground="#D6E0EE"/>
                     </StackPanel>
 
-                    <TextBlock Text="{Binding Text}"
-                               TextWrapping="Wrap"
-                               Foreground="#D9DFEA"
-                               FontSize="14"/>
+                    <SelectableTextBlock Text="{Binding Text}"
+                                         TextWrapping="Wrap"
+                                         Foreground="#D9DFEA"
+                                         FontSize="14"/>
                 </StackPanel>
             </Grid>
         </DataTemplate>
