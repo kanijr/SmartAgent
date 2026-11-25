@@ -1,15 +1,12 @@
-
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using OpenAI.Chat;
 using SmartAgent.Core.Agent;
-using SmartAgent.Core.Interfaces;
 
-namespace SmartAgent.Infrastructure.Llm;
+namespace SmartAgent.Infrastructure.Llm.Shared;
 
-public sealed class OpenAiLlmClient : ILlmClient
+internal static class AgentProtocol
 {
-  private const string SystemPrompt = """
+  internal const string SystemPrompt = """
     You are the decision engine of SmartAgent,
     a cross-platform computer automation assistant.
     Complete user tasks by choosing actions, observing
@@ -109,8 +106,7 @@ public sealed class OpenAiLlmClient : ILlmClient
     - Finish only when evidence supports the reported outcome.
     """;
 
-
-  private const string ActionSchema = """
+  internal const string Schema = """
     {
       "type": "object",
       "properties": {
@@ -183,22 +179,7 @@ public sealed class OpenAiLlmClient : ILlmClient
     }
     """;
 
-
-  private readonly ChatClient _client;
-  private readonly string _model;
-
-  public OpenAiLlmClient(string model, string apiKey)
-  {
-    ArgumentException.ThrowIfNullOrWhiteSpace(model);
-    ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
-
-    _model = model;
-    _client = new ChatClient(model, apiKey);
-  }
-
-  public async Task<AgentDecision> GetNextActionAsync(
-      AgentRequest request,
-      CancellationToken cancellationToken = default)
+  public static string BuildContext(AgentRequest request)
   {
     if (string.IsNullOrWhiteSpace(request.UserTask))
       throw new ArgumentException("Task cannot be empty.");
@@ -345,83 +326,17 @@ public sealed class OpenAiLlmClient : ILlmClient
       }).ToArray()
     };
 
-    string contextJson = JsonSerializer.Serialize(
+    return JsonSerializer.Serialize(
         context,
         new JsonSerializerOptions
         {
           Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
         });
-    List<ChatMessage> messages =
-    [
-        new SystemChatMessage(SystemPrompt),
-        new UserChatMessage(contextJson)
-    ];
-
-    var options = new ChatCompletionOptions
-    {
-      ResponseFormat =
-            ChatResponseFormat.CreateJsonSchemaFormat(
-                jsonSchemaFormatName: "smartagent_action",
-                jsonSchema: BinaryData.FromString(ActionSchema),
-                jsonSchemaIsStrict: true)
-    };
-
-    //delete
-    string? traceId = null;
-    if (LlmTraceWriter.Enabled)
-    {
-      traceId =
-          $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_" +
-          Guid.NewGuid().ToString("N");
-
-      await LlmTraceWriter.WriteAsync(
-          traceId,
-          "request",
-          new
-          {
-            model = _model,
-
-            messages = new[]
-              {
-                new
-                {
-                    role = "system",
-                    content = SystemPrompt
-                },
-                new
-                {
-                    role = "user",
-                    content = contextJson
-                }
-              },
-
-            parsedContext =
-                  JsonSerializer.Deserialize<JsonElement>(contextJson),
-
-            responseSchema =
-                  JsonSerializer.Deserialize<JsonElement>(ActionSchema),
-
-          },
-          cancellationToken);
-    }
+  }
 
 
-    var response = await _client.CompleteChatAsync(
-        messages,
-        options,
-        cancellationToken);
-
-    var completion = response.Value;
-
-    if (completion.FinishReason != ChatFinishReason.Stop)
-    {
-      throw new InvalidOperationException(
-          $"LLM response was not completed: {completion.FinishReason}");
-    }
-
-    string responseText = string.Concat(
-        completion.Content.Select(part => part.Text));
-
+  public static AgentDecision ParseDecision(string responseText)
+  {
     if (string.IsNullOrWhiteSpace(responseText))
       throw new InvalidOperationException(
           "LLM returned an empty response.");
@@ -439,16 +354,15 @@ public sealed class OpenAiLlmClient : ILlmClient
     string taskState =
         root.GetProperty("taskState").GetString() ?? "";
 
-    AgentWriteEntry[] entries = root
-            .GetProperty("entries")
-            .EnumerateArray()
-            .Select(item => new AgentWriteEntry(
-                Kind: item.GetProperty("kind").GetString() ?? "",
-                Path: item.GetProperty("path").GetString() ?? "",
-                Content: item.GetProperty("content").GetString() ?? "",
-                Overwrite: item.GetProperty("overwrite").GetBoolean()
-            ))
-            .ToArray();
+    AgentWriteEntry[] entries = root.GetProperty("entries")
+        .EnumerateArray()
+        .Select(item => new AgentWriteEntry(
+            item.GetProperty("kind").GetString() ?? "",
+            item.GetProperty("path").GetString() ?? "",
+            item.GetProperty("content").GetString() ?? "",
+            item.GetProperty("overwrite").GetBoolean()
+        ))
+        .ToArray();
 
     AgentActionType actionType = type switch
     {
@@ -462,34 +376,6 @@ public sealed class OpenAiLlmClient : ILlmClient
       _ => throw new InvalidOperationException(
           $"Unknown action type: {type}")
     };
-    //delete
-    if (traceId is not null)
-    {
-      var usage = completion.Usage;
-      await LlmTraceWriter.WriteAsync(
-          traceId,
-          "parsed",
-          new
-          {
-            actionType = type,
-            command,
-            explanation,
-            message,
-            entryCount = entries.Length,
-            usage = usage is null ? null : new
-            {
-              inputTokens = usage.InputTokenCount,
-              outputTokens = usage.OutputTokenCount,
-              totalTokens = usage.TotalTokenCount,
-              cachedInputTokens =
-                    usage.InputTokenDetails?.CachedTokenCount,
-              reasoningTokens =
-                    usage.OutputTokenDetails?.ReasoningTokenCount
-            }
-          },
-          cancellationToken);
-    }
-
 
     if (actionType == AgentActionType.ExecuteCommand &&
         string.IsNullOrWhiteSpace(command))
@@ -498,8 +384,8 @@ public sealed class OpenAiLlmClient : ILlmClient
           "LLM returned an empty command.");
     }
 
-    if ((actionType == AgentActionType.AskUser ||
-        actionType == AgentActionType.Finish) &&
+    if (actionType is AgentActionType.AskUser
+        or AgentActionType.Finish &&
         string.IsNullOrWhiteSpace(message))
     {
       throw new InvalidOperationException(
@@ -507,26 +393,20 @@ public sealed class OpenAiLlmClient : ILlmClient
     }
 
     if (actionType is AgentActionType.ReadFile
-        or AgentActionType.FileExists
-        && string.IsNullOrWhiteSpace(path))
+        or AgentActionType.FileExists &&
+        string.IsNullOrWhiteSpace(path))
     {
       throw new InvalidOperationException(
           "LLM returned an empty tool path.");
     }
 
-
-    if (actionType == AgentActionType.WriteFiles)
+    if (actionType == AgentActionType.WriteFiles &&
+        (entries.Length == 0 ||
+         string.IsNullOrWhiteSpace(message)))
     {
-      if (entries.Length == 0)
-        throw new InvalidOperationException(
-            "LLM returned an empty file batch.");
-
-      if (string.IsNullOrWhiteSpace(message))
-        throw new InvalidOperationException(
-            "LLM did not provide a file handoff summary.");
+      throw new InvalidOperationException(
+          "LLM returned an invalid file batch.");
     }
-
-
 
     return new AgentDecision(
         actionType,
@@ -537,7 +417,6 @@ public sealed class OpenAiLlmClient : ILlmClient
         entries,
         taskState);
   }
-
 
 
   private static string Shorten(string? text, int maxLength)

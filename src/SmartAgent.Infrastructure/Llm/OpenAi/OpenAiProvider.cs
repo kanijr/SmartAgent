@@ -1,7 +1,7 @@
 using SmartAgent.Core.Interfaces;
 using SmartAgent.Core.Llm;
 
-namespace SmartAgent.Infrastructure.Llm;
+namespace SmartAgent.Infrastructure.Llm.OpenAi;
 
 public sealed class OpenAiProvider : ILlmProvider
 {

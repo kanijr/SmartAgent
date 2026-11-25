@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 
-namespace SmartAgent.Infrastructure.Llm;
+namespace SmartAgent.Infrastructure.Llm.OpenAi;
 
 internal static class LlmTraceWriter
 {

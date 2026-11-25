@@ -3,12 +3,14 @@ using Microsoft.Extensions.DependencyInjection;
 using SmartAgent.Core.Interfaces;
 using SmartAgent.Desktop.ViewModels;
 using SmartAgent.Infrastructure.Shell;
-using SmartAgent.Infrastructure.Llm;
 using SmartAgent.Core.Services;
 using SmartAgent.Core.Security;
 using SmartAgent.Infrastructure.Tools;
 using SmartAgent.Infrastructure.Persistence;
 using SmartAgent.Infrastructure.Security;
+using SmartAgent.Infrastructure.Llm;
+using SmartAgent.Infrastructure.Llm.OpenAi;
+using SmartAgent.Infrastructure.Llm.Anthropic;
 
 namespace SmartAgent.Desktop.Bootstrap;
 
@@ -23,6 +25,7 @@ public static class ServiceRegistration
     services.AddSingleton<IFileWriteExecutor, FileWriteExecutor>();
 
     services.AddSingleton<ILlmProvider, OpenAiProvider>();
+    services.AddSingleton<ILlmProvider, AnthropicProvider>();
     services.AddSingleton<ILlmSessionFactory, LlmSessionFactory>();
     services.AddSingleton<ILlmSettingsStore, SqliteLlmSettingsStore>();
     services.AddSingleton<IApiKeyVault>(_ => ApiKeyVaultFactory.Create());
