@@ -11,7 +11,7 @@ public sealed class ReadOnlyToolExecutor
     : IReadOnlyToolExecutor
 {
   private const int MaxEntries = 40;
-  private const int MaxReadBytes = 4096;
+  private const int MaxReadBytes = 32 * 1024;
 
   public async Task<AgentToolResult> ExecuteAsync(
       AgentActionType type,
@@ -24,8 +24,9 @@ public sealed class ReadOnlyToolExecutor
     var stopwatch = Stopwatch.StartNew();
     try
     {
-      string fullPath = ResolvePath(
-          path, workingDirectory);
+      string fullPath = ScopedToolPath.Resolve(
+          string.IsNullOrWhiteSpace(path) ? "." : path,
+          workingDirectory);
 
 
       AgentToolResult result = type switch
@@ -159,97 +160,5 @@ public sealed class ReadOnlyToolExecutor
       content += "\n[File content truncated]";
 
     return new(true, content, "", stopwatch.Elapsed, truncated);
-  }
-
-  private static string ResolvePath(
-      string requestedPath,
-      string workingDirectory)
-  {
-    if (string.IsNullOrWhiteSpace(workingDirectory))
-      throw new ArgumentException(
-          "Working directory is required.");
-
-    if (!Directory.Exists(workingDirectory))
-      throw new IOException(
-          "Working directory does not exist.");
-
-    string root = Path.TrimEndingDirectorySeparator(
-        Path.GetFullPath(workingDirectory));
-
-    string requested = string.IsNullOrWhiteSpace(
-        requestedPath)
-            ? "."
-            : requestedPath;
-
-    string fullPath = Path.GetFullPath(
-        requested, root);
-
-    string relative = Path.GetRelativePath(
-        root, fullPath);
-
-    if (relative == ".." ||
-        relative.StartsWith(
-            ".." + Path.DirectorySeparatorChar,
-            StringComparison.Ordinal) ||
-        Path.IsPathRooted(relative))
-    {
-      throw new UnauthorizedAccessException(
-          "Path is outside the allowed directory.");
-    }
-
-    CheckNoLink(root);
-
-    string current = root;
-
-    if (relative != ".")
-    {
-      string[] segments = relative.Split(
-          new[]
-          {
-                    Path.DirectorySeparatorChar,
-                    Path.AltDirectorySeparatorChar
-          },
-          StringSplitOptions.RemoveEmptyEntries);
-
-      foreach (string segment in segments)
-      {
-        if (IsSensitiveName(segment))
-          throw new UnauthorizedAccessException(
-              "Access to this path is restricted.");
-
-        current = Path.Combine(current, segment);
-        CheckNoLink(current);
-      }
-    }
-
-    return fullPath;
-  }
-
-  private static void CheckNoLink(string path)
-  {
-    if (!File.Exists(path) && !Directory.Exists(path))
-      return;
-
-    var attributes = File.GetAttributes(path);
-
-    if (attributes.HasFlag(FileAttributes.ReparsePoint))
-    {
-      throw new UnauthorizedAccessException(
-          "Symbolic links and reparse points are not allowed.");
-    }
-  }
-
-  private static bool IsSensitiveName(string name)
-  {
-    string value = name.ToLowerInvariant();
-
-    return value is ".git" or ".ssh" or ".aws" or
-           "id_rsa" or "id_ed25519"
-        || value.StartsWith(".env", StringComparison.Ordinal)
-        || value.Contains("secret", StringComparison.Ordinal)
-        || value.Contains("credential", StringComparison.Ordinal)
-        || value.EndsWith(".pem", StringComparison.Ordinal)
-        || value.EndsWith(".pfx", StringComparison.Ordinal)
-        || value.EndsWith(".key", StringComparison.Ordinal);
   }
 }

@@ -85,12 +85,23 @@ public partial class ActionCardViewModel : ObservableObject
       AgentActionType.InspectDirectory => "Перегляд каталогу",
       AgentActionType.ReadFile => "Читання файлу",
       AgentActionType.FileExists => "Перевірка шляху",
+      AgentActionType.WriteFiles => "Запис файлів",
       _ => "Інструмент"
     };
 
     ActionText = decision.Type switch
     {
       AgentActionType.ExecuteCommand => decision.Command,
+
+      AgentActionType.WriteFiles => string.Join(
+          "\n",
+          decision.Entries?.Select(e =>
+              $"{e.Kind.ToUpperInvariant()}: {e.Path}" +
+              (e.Kind == "file" && e.Overwrite
+                  ? " [перезапис]"
+                  : ""))
+          ?? []),
+
       _ => $"{decision.Type}: {decision.Path}"
     };
   }
@@ -259,4 +270,20 @@ public partial class ActionCardViewModel : ObservableObject
   {
     _approval?.TrySetResult(false);
   }
+
+  public bool HasFilePlan =>
+      Decision.Type == AgentActionType.WriteFiles &&
+      Decision.Entries is { Count: > 0 };
+
+  public string FilePlanText => string.Join(
+      "\n\n",
+      Decision.Entries?.Select(entry =>
+          entry.Kind == "directory"
+              ? $"--- DIRECTORY: {entry.Path} ---"
+              : $"--- FILE: {entry.Path} ---\n{entry.Content}")
+      ?? []);
+
+  [ObservableProperty]
+  private bool isFilePlanExpanded;
+
 }

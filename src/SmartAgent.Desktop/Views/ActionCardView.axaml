@@ -56,6 +56,29 @@
                                      TextWrapping="Wrap"/>
             </Border>
 
+            <!-- Заплановані зміни файлів -->
+            <StackPanel IsVisible="{Binding HasFilePlan}"
+                        Spacing="8">
+
+                <ToggleButton
+                    Content="Переглянути вміст файлів"
+                    IsChecked="{Binding IsFilePlanExpanded, Mode=TwoWay}"
+                    HorizontalAlignment="Left"
+                    Classes="expandButton"/>
+
+                <TextBox
+                    IsVisible="{Binding IsFilePlanExpanded}"
+                    Text="{Binding FilePlanText, Mode=OneWay}"
+                    IsReadOnly="True"
+                    AcceptsReturn="True"
+                    TextWrapping="NoWrap"
+                    FontFamily="Consolas,DejaVu Sans Mono"
+                    FontSize="12"
+                    MaxHeight="360"
+                    ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+            </StackPanel>
+
             <!-- Структурована оцінка аналізатора -->
             <Border IsVisible="{Binding HasRiskAssessment}"
                     Background="#292B32"

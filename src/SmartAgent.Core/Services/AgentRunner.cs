@@ -12,6 +12,7 @@ public sealed class AgentRunner : IAgentService
   private readonly ICommandExecutor _executor;
   private readonly IAgentCommandPolicy _commandPolicy;
   private readonly IReadOnlyToolExecutor _tools;
+  private readonly IFileWriteExecutor _fileWriter;
 
   private readonly SemaphoreSlim _runLock = new(1, 1);
 
@@ -19,12 +20,14 @@ public sealed class AgentRunner : IAgentService
       ILlmSessionFactory llmFactory,
       ICommandExecutor executor,
       IAgentCommandPolicy commandPolicy,
-      IReadOnlyToolExecutor tools)
+      IReadOnlyToolExecutor tools,
+      IFileWriteExecutor fileWriter)
   {
     _llmFactory = llmFactory;
     _executor = executor;
     _commandPolicy = commandPolicy;
     _tools = tools;
+    _fileWriter = fileWriter;
   }
 
   public async Task<AgentRunResult> RunAsync(
@@ -62,6 +65,8 @@ public sealed class AgentRunner : IAgentService
   {
     var llm = await _llmFactory.CreateAsync(cancellationToken);
     var history = request.History.ToList();
+    int previousStepsCount = history.Count;
+    string taskState = "";
 
     for (int number = 1; number <= MaxDecisions; number++)
     {
@@ -76,7 +81,9 @@ public sealed class AgentRunner : IAgentService
 
       var currentRequest = request with
       {
-        History = history.ToArray()
+        History = history.ToArray(),
+        CurrentRunSteps = history.Count - previousStepsCount,
+        TaskState = taskState
       };
 
       AgentDecision decision =
@@ -84,21 +91,48 @@ public sealed class AgentRunner : IAgentService
               currentRequest,
               cancellationToken);
 
+      if (!string.IsNullOrWhiteSpace(decision.TaskState))
+      {
+        taskState = decision.TaskState.Trim();
+
+        if (taskState.Length > 2500)
+          taskState = taskState[..2500];
+      }
+
       switch (decision.Type)
       {
 
         case AgentActionType.ExecuteCommand:
+        case AgentActionType.WriteFiles:
           {
-            if (string.IsNullOrWhiteSpace(decision.Command))
-              throw new InvalidOperationException(
-                  "LLM returned an empty command.");
+            ShellCommand? command = null;
+            CommandReview review;
 
-            var command = new ShellCommand(
-                Text: decision.Command,
-                WorkingDirectory: request.System.WorkingDirectory);
+            if (decision.Type == AgentActionType.ExecuteCommand)
+            {
+              if (string.IsNullOrWhiteSpace(decision.Command))
+                throw new InvalidOperationException(
+                    "LLM returned an empty command.");
 
-            CommandReview review =
-                _commandPolicy.Evaluate(command);
+              command = new ShellCommand(
+                  Text: decision.Command,
+                  WorkingDirectory: request.System.WorkingDirectory);
+
+              review = _commandPolicy.Evaluate(command);
+            }
+            else
+            {
+              if (decision.Entries is null ||
+                  decision.Entries.Count == 0)
+              {
+                throw new InvalidOperationException(
+                    "LLM returned an empty file batch.");
+              }
+
+              review = new CommandReview(
+                  CommandPermission.RequireApproval,
+                  CommandSignal.None);
+            }
 
             await interaction.ReportAsync(
                 new AgentProgress(
@@ -186,34 +220,68 @@ public sealed class AgentRunner : IAgentService
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            CommandExecutionResult result =
-                await _executor.ExecuteAsync(
-                    command,
-                    cancellationToken);
 
-            var step = new AgentStep(
-                Type: AgentActionType.ExecuteCommand,
-                Action: decision.Command,
-                StandardOutput: result.StandardOutput,
-                StandardError: result.StandardError,
-                Succeeded: result.IsSuccessful,
-                ExitCode: result.ExitCode,
-                Duration: result.Duration,
-                TimedOut: result.TimedOut,
-                OutputTruncated: result.OutputTruncated,
-                ErrorTruncated: result.ErrorTruncated
-            );
+            AgentStep step;
+
+            if (decision.Type == AgentActionType.ExecuteCommand)
+            {
+              CommandExecutionResult result =
+                  await _executor.ExecuteAsync(
+                      command!,
+                      cancellationToken);
+
+              step = new AgentStep(
+                  Type: AgentActionType.ExecuteCommand,
+                  Action: decision.Command,
+                  StandardOutput: result.StandardOutput,
+                  StandardError: result.StandardError,
+                  Succeeded: result.IsSuccessful,
+                  ExitCode: result.ExitCode,
+                  Duration: result.Duration,
+                  TimedOut: result.TimedOut,
+                  OutputTruncated: result.OutputTruncated,
+                  ErrorTruncated: result.ErrorTruncated);
+            }
+            else
+            {
+              AgentToolResult result =
+                  await _fileWriter.ExecuteAsync(
+                      decision.Entries!,
+                      request.System.WorkingDirectory,
+                      cancellationToken);
+
+              string manifest = string.Join(", ",
+                  decision.Entries!.Select(e => e.Path));
+
+              step = new AgentStep(
+                  Type: AgentActionType.WriteFiles,
+                  Action: $"write_files: {manifest}",
+                  StandardOutput: result.Output,
+                  StandardError: result.Error,
+                  Succeeded: result.Succeeded,
+                  ExitCode: null,
+                  Duration: result.Duration,
+                  WriteHandoff: result.Succeeded
+                      ? decision.Message
+                      : null,
+                  WrittenEntries: result.Succeeded
+                      ? decision.Entries
+                      : null);
+            }
 
             history.Add(step);
-
             await interaction.ReportAsync(
                 new AgentProgress(
                     AgentProgressKind.CommandCompleted,
                     number,
-                    "Команду виконано.",
+                    step.Succeeded
+                        ? "Дію виконано."
+                        : "Дія завершилася помилкою.",
                     decision,
                     step),
-                cancellationToken);
+                decision.Type == AgentActionType.WriteFiles
+                    ? CancellationToken.None
+                    : cancellationToken);
 
             break;
           }

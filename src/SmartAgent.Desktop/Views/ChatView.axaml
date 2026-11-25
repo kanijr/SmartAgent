@@ -61,10 +61,6 @@
                         AttachedToVisualTree="OnMdAttached">
 
                         <md:MarkdownScrollViewer.Styles>
-                            <!-- Базовий текст (абзаци, списки, заголовки) -->
-                            <!-- <Style Selector="md|MarkdownScrollViewer ctxt|CTextBlock">
-                            <Setter Property="IsHitTestVisible" Value="False"/>
-                            </Style> -->
                             <Style Selector="ctxt|CTextBlock">
                                 <Setter Property="Foreground" Value="#D9DFEA"/>
                                 <Setter Property="FontSize" Value="14"/>

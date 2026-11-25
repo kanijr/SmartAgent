@@ -16,6 +16,12 @@ public sealed class OpenAiLlmClient : ILlmClient
     results, and adapting subsequent actions.
 
     Return exactly ONE action per response:
+    - write_files: create directories and write multiple UTF-8
+      text files in one action. Put all entries in "entries".
+      Each entry has kind, path, content and overwrite.
+      Missing parent directories are created automatically.
+      Use kind="directory" for an empty directory.
+      Set overwrite=true only for intended replacement.
     - execute_command: propose a shell command or a small,
       coherent sequence of shell operations.
     - inspect_directory: list entries in a directory.
@@ -29,37 +35,31 @@ public sealed class OpenAiLlmClient : ILlmClient
       a decision that requires user input.
     - finish: report the final outcome of the task.
 
-    Planning:
-    - Work incrementally when results influence subsequent actions.
-    - Prefer direct execution when the required action is clear,
-      low-risk, and its prerequisites are sufficiently known.
-    - Combine independent checks or closely related simple
-      operations when intermediate reasoning is unnecessary.
-    - Keep dependent or uncertain operations in separate steps.
-    - Avoid redundant inspections, repeated checks, and
-      unnecessarily complex commands.
-    - Treat the working directory as the starting context.
-      If the target is ambiguous, inspect narrowly or ask the user.
-    - Prefer dedicated read-only tools over shell commands
-      when they provide the information you need.
-    - Use execute_command for operations that require a shell
-      or cannot be performed by available dedicated tools.
-    - Read-only tools are scoped to the task's working directory.
-      Do not use shell commands to bypass tool restrictions.
-    - Use short, targeted inspections and avoid retrieving
-      entire files or directory trees without a clear need.
-    - For actions that do not use the shell, set command to "".
-      For actions that do not use a file path, set path to "".
-      
-    - If previous conversation is provided, continue from it.
-      The latest user message may clarify, modify, or extend
-      the original task.
-
-    - Use previous execution results as evidence.
-      Do not repeat completed operations unnecessarily.
-
-    - Never assume that a previously interrupted command
-      had no effect on the system.
+    Planning and task memory:
+    - On the first response, create a short actionable plan
+      in taskState and propose the first action immediately.
+    - In every response, update taskState with:
+      PLAN (remaining steps), VERIFIED facts and results,
+      NEXT action, and a fallback if the current action fails.
+    - Keep taskState concise, ideally under 1500 characters.
+      Carry forward important facts; do not include source code.
+    - Never mark an action completed before observing its result.
+      Adapt the plan when results differ from expectations.
+    - Use verified results instead of repeating checks.
+      Do not reread recently created or inspected files
+      merely to recall their contents.
+    - Check required dependencies and external tools early,
+      preferably with a few simple checks in one step.
+      Do not check irrelevant tools or repeat successful checks.
+    - Prefer dedicated file tools for their supported operations.
+      File tool paths MUST be relative to the working directory;
+      use "." to inspect the working directory itself.
+    - Shell commands execute from the working directory.
+      Use syntax appropriate for the detected OS and shell.
+    - Keep dependent actions separate so their results
+      can guide the next decision.
+    - If previous conversation exists, respect its context.
+      Never automatically repeat interrupted actions.
 
     Output efficiency:
     - Minimize command output, not useful information.
@@ -72,14 +72,26 @@ public sealed class OpenAiLlmClient : ILlmClient
       information is missing, retrieve only the missing details.
 
     Command execution:
-    - Use valid syntax for the specified shell and version.
-    - Prefer clear, maintainable commands over unnecessarily
-      elaborate scripts.
-    - Use reliable error handling without hiding unexpected
-      failures or misleading execution results.
-    - Inspect before modifying when the risks or prerequisites
-      are uncertain. Avoid unnecessary prechecks otherwise.
-    - If syntax is uncertain, consult available documentation.
+    - Prefer straightforward commands with one clear purpose.
+      Avoid large all-in-one scripts, nested shells, excessive
+      conditionals, custom validators and redundant checks.
+    - Combine only simple, independent operations when useful.
+      Do not combine execution, result comparison and error
+      reporting into one complicated shell expression.
+    - A successful command exit does not prove that its output
+      satisfies the task. Evaluate the output yourself in the
+      next decision and correct the approach if necessary.
+    - Do not deliberately produce a shell failure only because
+      the output is unexpected or differs from a reference.
+      Reserve nonzero exit codes for actual execution failures.
+    - When comparing two programs, prefer running them
+      separately and examining their results. Add a simple
+      comparison command only when it is genuinely needed.
+    - Prefer write_files for creating or replacing text files.
+      Use its message field for a concise technical handoff:
+      file roles, entry points, inputs and run/test commands.
+    - Use normal error handling; do not hide execution errors.
+      Avoid speculative fallbacks unless a real failure occurs.
 
     Safety:
     - Never invent command results or system state.
@@ -97,44 +109,80 @@ public sealed class OpenAiLlmClient : ILlmClient
     - Finish only when evidence supports the reported outcome.
     """;
 
+
   private const string ActionSchema = """
-        {
-          "type": "object",
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "execute_command",
-                "inspect_directory",
-                "file_exists",
-                "read_file",
-                "ask_user",
-                "finish"
-              ]
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "execute_command",
+            "inspect_directory",
+            "file_exists",
+            "read_file",
+            "write_files",
+            "ask_user",
+            "finish"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["file", "directory"]
+              },
+              "path": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "overwrite": {
+                "type": "boolean"
+              }
             },
-            "path": {
-              "type": "string"
-            },
-            "command": {
-              "type": "string"
-            },
-            "explanation": {
-              "type": "string"
-            },
-            "message": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "type",
-            "command",
-            "path",
-            "explanation",
-            "message"
-          ],
-          "additionalProperties": false
+            "required": [
+              "kind",
+              "path",
+              "content",
+              "overwrite"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "taskState": {
+          "type": "string"
         }
-        """;
+      },
+      "required": [
+        "type",
+        "path",
+        "command",
+        "explanation",
+        "message",
+        "entries",
+        "taskState"
+      ],
+      "additionalProperties": false
+    }
+    """;
+
 
   private readonly ChatClient _client;
   private readonly string _model;
@@ -157,11 +205,60 @@ public sealed class OpenAiLlmClient : ILlmClient
 
     var recentSteps = request.History.TakeLast(6).ToArray();
 
+    const int FullFileContextBudget = 48_000;
+    const int FullFileMemorySteps = 3;
+
+    int firstFreshIndex = recentSteps.Length -
+        Math.Clamp(
+            request.CurrentRunSteps,
+            0,
+            recentSteps.Length);
+
+    int remainingBudget = FullFileContextBudget;
+    var fullFileStepIndices = new HashSet<int>();
+
+    for (int i = recentSteps.Length - 1;
+         i >= firstFreshIndex; i--)
+    {
+      int stepsSinceAction = recentSteps.Length - 1 - i;
+
+      if (stepsSinceAction >= FullFileMemorySteps)
+        break;
+
+      AgentStep step = recentSteps[i];
+
+      if (!step.Succeeded)
+        continue;
+
+      int stepsSinceWrite = recentSteps.Length - 1 - i;
+
+      long contentLength = step.Type switch
+      {
+        AgentActionType.ReadFile =>
+            step.StandardOutput.Length,
+
+        AgentActionType.WriteFiles =>
+            step.WrittenEntries?
+                .Where(e => e.Kind == "file")
+                .Sum(e => (long)e.Content.Length) ?? 0,
+
+        _ => 0
+      };
+
+      if (contentLength > 0 &&
+          contentLength <= remainingBudget)
+      {
+        fullFileStepIndices.Add(i);
+        remainingBudget -= (int)contentLength;
+      }
+    }
+
     var context = new
     {
       task = request.OriginalTask ?? request.UserTask,
 
       latestUserMessage = request.UserTask,
+      taskState = request.TaskState,
 
       conversation = (request.Conversation ??
         Array.Empty<AgentConversationMessage>())
@@ -180,27 +277,66 @@ public sealed class OpenAiLlmClient : ILlmClient
         workingDirectory = request.System.WorkingDirectory
       },
 
+
       history = recentSteps.Select((step, index) =>
       {
         bool isLatest = index == recentSteps.Length - 1;
-
         bool hasError = !step.Succeeded;
+
+        bool keepFullContent =
+          fullFileStepIndices.Contains(index);
 
         return new
         {
           type = step.Type.ToString(),
-          action = Shorten(step.Action, isLatest ? 900 : 450),
+
+          action = Shorten(
+          step.Action,
+          isLatest ? 900 : 450),
 
           succeeded = step.Succeeded,
           exitCode = step.ExitCode,
 
-          stdout = Shorten(
-              step.StandardOutput,
-              isLatest ? 1800 : 300),
+          stdout =
+          keepFullContent &&
+          step.Type == AgentActionType.ReadFile
+              ? step.StandardOutput
+              : Shorten(
+                  step.StandardOutput,
+                  isLatest ? 1800 : 300),
 
           stderr = Shorten(
-              step.StandardError,
-              isLatest || hasError ? 1400 : 300),
+          step.StandardError,
+          isLatest || hasError ? 1400 : 300),
+
+          writeHandoff =
+          step.Type == AgentActionType.WriteFiles
+              ? Shorten(step.WriteHandoff, 1200)
+              : null,
+
+          writtenPaths =
+          step.Type == AgentActionType.WriteFiles
+              ? step.WrittenEntries?
+                  .Select(e => new
+                  {
+                    kind = e.Kind,
+                    path = e.Path
+                  })
+                  .ToArray()
+              : null,
+
+          recentWrittenFiles =
+          keepFullContent &&
+          step.Type == AgentActionType.WriteFiles
+              ? step.WrittenEntries?
+                  .Where(e => e.Kind == "file")
+                  .Select(e => new
+                  {
+                    path = e.Path,
+                    content = e.Content
+                  })
+                  .ToArray()
+              : null,
 
           timedOut = step.TimedOut,
           outputTruncated = step.OutputTruncated,
@@ -300,6 +436,19 @@ public sealed class OpenAiLlmClient : ILlmClient
         root.GetProperty("explanation").GetString() ?? "";
     string message =
         root.GetProperty("message").GetString() ?? "";
+    string taskState =
+        root.GetProperty("taskState").GetString() ?? "";
+
+    AgentWriteEntry[] entries = root
+            .GetProperty("entries")
+            .EnumerateArray()
+            .Select(item => new AgentWriteEntry(
+                Kind: item.GetProperty("kind").GetString() ?? "",
+                Path: item.GetProperty("path").GetString() ?? "",
+                Content: item.GetProperty("content").GetString() ?? "",
+                Overwrite: item.GetProperty("overwrite").GetBoolean()
+            ))
+            .ToArray();
 
     AgentActionType actionType = type switch
     {
@@ -307,6 +456,7 @@ public sealed class OpenAiLlmClient : ILlmClient
       "inspect_directory" => AgentActionType.InspectDirectory,
       "file_exists" => AgentActionType.FileExists,
       "read_file" => AgentActionType.ReadFile,
+      "write_files" => AgentActionType.WriteFiles,
       "ask_user" => AgentActionType.AskUser,
       "finish" => AgentActionType.Finish,
       _ => throw new InvalidOperationException(
@@ -325,6 +475,7 @@ public sealed class OpenAiLlmClient : ILlmClient
             command,
             explanation,
             message,
+            entryCount = entries.Length,
             usage = usage is null ? null : new
             {
               inputTokens = usage.InputTokenCount,
@@ -356,12 +507,25 @@ public sealed class OpenAiLlmClient : ILlmClient
     }
 
     if (actionType is AgentActionType.ReadFile
-    or AgentActionType.FileExists
-    && string.IsNullOrWhiteSpace(path))
+        or AgentActionType.FileExists
+        && string.IsNullOrWhiteSpace(path))
     {
       throw new InvalidOperationException(
           "LLM returned an empty tool path.");
     }
+
+
+    if (actionType == AgentActionType.WriteFiles)
+    {
+      if (entries.Length == 0)
+        throw new InvalidOperationException(
+            "LLM returned an empty file batch.");
+
+      if (string.IsNullOrWhiteSpace(message))
+        throw new InvalidOperationException(
+            "LLM did not provide a file handoff summary.");
+    }
+
 
 
     return new AgentDecision(
@@ -369,7 +533,9 @@ public sealed class OpenAiLlmClient : ILlmClient
         command,
         explanation,
         message,
-        path);
+        path,
+        entries,
+        taskState);
   }
 
 

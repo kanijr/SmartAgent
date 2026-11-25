@@ -20,6 +20,7 @@ public static class ServiceRegistration
     services.AddSingleton<ICommandExecutor, ProcessCommandExecutor>();
     services.AddSingleton<IAgentCommandPolicy, DefaultAgentCommandPolicy>();
     services.AddSingleton<IReadOnlyToolExecutor, ReadOnlyToolExecutor>();
+    services.AddSingleton<IFileWriteExecutor, FileWriteExecutor>();
 
     services.AddSingleton<ILlmProvider, OpenAiProvider>();
     services.AddSingleton<ILlmSessionFactory, LlmSessionFactory>();

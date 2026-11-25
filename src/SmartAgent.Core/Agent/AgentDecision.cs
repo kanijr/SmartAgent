@@ -8,7 +8,8 @@ public enum AgentActionType
   FileExists,
   ReadFile,
   AskUser,
-  Finish
+  Finish,
+  WriteFiles
 }
 
 public sealed record AgentDecision(
@@ -16,5 +17,7 @@ public sealed record AgentDecision(
     string Command,
     string Explanation,
     string Message,
-    string Path = ""
+    string Path = "",
+    IReadOnlyList<AgentWriteEntry>? Entries = null,
+    string TaskState = ""
 );

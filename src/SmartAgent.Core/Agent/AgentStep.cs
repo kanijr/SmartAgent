@@ -11,5 +11,7 @@ public sealed record AgentStep(
     TimeSpan Duration,
     bool TimedOut = false,
     bool OutputTruncated = false,
-    bool ErrorTruncated = false
+    bool ErrorTruncated = false,
+    string? WriteHandoff = null,
+    IReadOnlyList<AgentWriteEntry>? WrittenEntries = null
 );
