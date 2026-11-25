@@ -33,6 +33,10 @@ public interface IAgentHistoryStore
       string? summary,
       CancellationToken cancellationToken = default);
 
+  Task DeleteSessionAsync(
+    Guid sessionId,
+    CancellationToken cancellationToken = default);
+
   Task<AgentSessionContext> LoadSessionContextAsync(
       Guid sessionId,
       CancellationToken cancellationToken = default);

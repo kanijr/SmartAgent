@@ -159,4 +159,27 @@ public partial class MainWindowViewModel : ViewModelBase
   {
     CurrentPage = Chat;
   }
+
+
+  public async Task DeleteSessionAsync(AgentSessionSummary session)
+  {
+    if (!CanNavigate)
+      return;
+
+    await _sessionService.DeleteSessionAsync(session.Id);
+
+    bool wasSelected = SelectedSession?.Id == session.Id;
+
+    if (wasSelected)
+    {
+      SelectedSession = null;
+      Chat.NewChat();
+    }
+
+    await RefreshInternalAsync(
+        preferredSessionId: wasSelected
+            ? null
+            : SelectedSession?.Id,
+        selectMostRecent: false);
+  }
 }

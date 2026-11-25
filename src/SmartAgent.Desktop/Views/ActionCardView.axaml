@@ -18,10 +18,19 @@
 
                 <StackPanel Orientation="Horizontal"
                             Spacing="10">
-                    <TextBlock Text="&gt;_"
-                               Foreground="#9CB9E0"
-                               FontSize="15"
-                               FontFamily="Consolas"/>
+                    <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                        <Canvas Width="24" Height="24">
+                            <Path Data="M4,6.5 L11,12 L4,17.5"
+                                  Stroke="#8190A5"
+                                  StrokeThickness="2"
+                                  StrokeLineCap="Flat"
+                                  StrokeJoin="Miter"/>
+                            <Path Data="M13,18 L20,18"
+                                  Stroke="#8190A5"
+                                  StrokeThickness="2"
+                                  StrokeLineCap="Flat"/>
+                        </Canvas>
+                    </Viewbox>
 
                     <TextBlock Text="{Binding Title}"
                                FontWeight="SemiBold"
@@ -40,7 +49,6 @@
 
             <!-- Пояснення -->
             <SelectableTextBlock Text="{Binding Explanation}"
-                                 IsVisible="{Binding ShowExplanation}"
                                  TextWrapping="Wrap"
                                  Foreground="#B9C2D0"
                                  FontSize="13"/>

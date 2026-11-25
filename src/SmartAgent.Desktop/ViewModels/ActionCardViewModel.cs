@@ -136,14 +136,6 @@ public partial class ActionCardViewModel : ObservableObject
           : "Відхилено";
     }
   }
-  public bool ShowExplanation =>
-    !HasRiskAssessment &&
-    !string.IsNullOrWhiteSpace(Explanation);
-
-  partial void OnHasRiskAssessmentChanged(bool value)
-  {
-    OnPropertyChanged(nameof(ShowExplanation));
-  }
 
   public void SetRiskAssessment(RiskAssessment assessment)
   {

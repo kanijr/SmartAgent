@@ -123,12 +123,17 @@ public partial class SettingsViewModel : ViewModelBase
       return;
     }
 
+    bool providerChanged = _savedSettings is not null &&
+          _savedSettings.ProviderId != SelectedProvider.Id;
+
     string newKey = ApiKeyInput;
 
-    if (_savedSettings is null &&
+    if ((_savedSettings is null || providerChanged) &&
         string.IsNullOrWhiteSpace(newKey))
     {
-      StatusText = "Потрібно ввести API-ключ.";
+      StatusText = providerChanged
+          ? "Для нового провайдера потрібно ввести API-ключ."
+          : "Потрібно ввести API-ключ.";
       return;
     }
 

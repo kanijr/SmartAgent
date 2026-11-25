@@ -115,5 +115,12 @@
     <Style Selector="ListBoxItem:pointerover">
         <Setter Property="Background" Value="#303946"/>
     </Style>
-
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#6E3843"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#853D4B"/>
+        <Setter Property="Foreground" Value="#FFEBEB"/>
+    </Style>
 </Styles>

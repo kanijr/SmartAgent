@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/SmartAgent.Cli/SmartAgent.Cli.csproj" />
     <Project Path="src/SmartAgent.Core/SmartAgent.Core.csproj" />
     <Project Path="src/SmartAgent.Desktop/SmartAgent.Desktop.csproj" />
     <Project Path="src/SmartAgent.Infrastructure/SmartAgent.Infrastructure.csproj" />

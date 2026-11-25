@@ -14,4 +14,8 @@ public interface IAgentSessionService
   Task<IReadOnlyList<AgentHistoryRun>> GetRunsAsync(
       Guid sessionId,
       CancellationToken cancellationToken = default);
+
+  Task DeleteSessionAsync(
+      Guid sessionId,
+      CancellationToken cancellationToken = default);
 }

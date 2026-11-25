@@ -45,9 +45,21 @@
                             HorizontalAlignment="Stretch">
                     <StackPanel Orientation="Horizontal"
                                 Spacing="9">
-                        <TextBlock Text="✦"
-                                   Foreground="#A8C7F0"
-                                   FontSize="17"/>
+                        <Viewbox Width="18" Height="18"
+                                 VerticalAlignment="Center"
+                                 Margin="0,0,0,2">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M5,5.5 L12,12 L5,18.5"
+                                      Stroke="#7FB2F0"
+                                      StrokeThickness="2.2"
+                                      StrokeLineCap="Flat"
+                                      StrokeJoin="Miter"/>
+                                <Path Data="M14,19 L21,19"
+                                      Stroke="#A8C7F0"
+                                      StrokeThickness="2.2"
+                                      StrokeLineCap="Flat"/>
+                            </Canvas>
+                        </Viewbox>
 
                         <TextBlock Text="SmartAgent"
                                    FontWeight="SemiBold"
@@ -152,10 +164,21 @@
                         HorizontalAlignment="Center"
                         Spacing="12">
 
-                <TextBlock Text="✦"
-                           FontSize="36"
-                           TextAlignment="Center"
-                           Foreground="#9ABBE7"/>
+                <Viewbox Width="28" Height="28"
+                         VerticalAlignment="Center"
+                         Margin="0,0,0,2">
+                    <Canvas Width="24" Height="24">
+                        <Path Data="M5,5.5 L12,12 L5,18.5"
+                              Stroke="#7FB2F0"
+                              StrokeThickness="2.2"
+                              StrokeLineCap="Flat"
+                              StrokeJoin="Miter"/>
+                        <Path Data="M14,19 L21,19"
+                              Stroke="#A8C7F0"
+                              StrokeThickness="2.2"
+                              StrokeLineCap="Flat"/>
+                    </Canvas>
+                </Viewbox>
 
                 <TextBlock Text="Що потрібно зробити?"
                            FontSize="23"

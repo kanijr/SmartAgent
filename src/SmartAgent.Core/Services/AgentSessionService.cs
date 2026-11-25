@@ -36,4 +36,12 @@ public sealed class AgentSessionService : IAgentSessionService
     return _history.GetRunsAsync(sessionId, cancellationToken);
   }
 
+  public Task DeleteSessionAsync(
+      Guid sessionId,
+      CancellationToken cancellationToken = default)
+  {
+    return _history.DeleteSessionAsync(
+        sessionId,
+        cancellationToken);
+  }
 }

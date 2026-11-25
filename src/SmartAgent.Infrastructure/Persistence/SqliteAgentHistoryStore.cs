@@ -710,4 +710,39 @@ public sealed class SqliteAgentHistoryStore : IAgentHistoryStore
         cancellationToken);
   }
 
+
+  public async Task DeleteSessionAsync(
+      Guid sessionId,
+      CancellationToken cancellationToken = default)
+  {
+    await ExecuteDbAsync(connection =>
+    {
+      using var command = connection.CreateCommand();
+
+      command.CommandText = """
+            DELETE FROM Sessions
+            WHERE Id = $sessionId
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM Runs
+                  WHERE SessionId = $sessionId
+                    AND Status = 'Running'
+              );
+            """;
+
+      command.Parameters.AddWithValue(
+          "$sessionId", sessionId.ToString());
+
+      int deleted = command.ExecuteNonQuery();
+
+      if (deleted == 0)
+      {
+        throw new InvalidOperationException(
+            "Сесію не знайдено або вона має активний запуск.");
+      }
+
+      return true;
+    }, cancellationToken);
+  }
+
 }

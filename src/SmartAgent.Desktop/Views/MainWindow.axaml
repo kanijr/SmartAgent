@@ -42,12 +42,30 @@
                 <StackPanel Grid.Row="0"
                             Margin="8,12,0,12"
                             Spacing="3">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
 
-                    <TextBlock Text="✦  SmartAgent"
-                               Foreground="#EEF2F9"
-                               FontSize="20"
-                               FontWeight="Bold"/>
+                        <Viewbox Width="22" Height="22"
+                                 VerticalAlignment="Center"
+                                 Margin="0,0,0,2">
+                            <Canvas Width="24" Height="24">
+                                <Path Data="M5,5.5 L12,12 L5,18.5"
+                                      Stroke="#7FB2F0"
+                                      StrokeThickness="2.2"
+                                      StrokeLineCap="Flat"
+                                      StrokeJoin="Miter"/>
+                                <Path Data="M14,19 L21,19"
+                                      Stroke="#A8C7F0"
+                                      StrokeThickness="2.2"
+                                      StrokeLineCap="Flat"/>
+                            </Canvas>
+                        </Viewbox>
 
+                        <TextBlock Text="SmartAgent"
+                                   Foreground="#EEF2F9"
+                                   FontSize="20"
+                                   VerticalAlignment="Center"
+                                   FontWeight="Bold"/>
+                    </StackPanel>
                     <TextBlock Text="Computer Automation"
                                Margin="25,0,0,0"
                                FontSize="11"
@@ -104,28 +122,64 @@
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 <Setter Property="Cursor" Value="Hand" />
                             </Style>
-                            <Style Selector="ListBoxItem:selected">
-                                <Setter Property="IsHitTestVisible" Value="False" />
+                            <Style Selector="ListBoxItem Button.deleteSession">
+                                <Setter Property="Opacity" Value="0"/>
+                                <Setter Property="IsHitTestVisible" Value="False"/>
+                            </Style>
+
+                            <Style Selector="ListBoxItem:pointerover Button.deleteSession">
+                                <Setter Property="Opacity" Value="1"/>
+                                <Setter Property="IsHitTestVisible" Value="True"/>
+                            </Style>
+
+                            <Style Selector="ListBoxItem:pointerover TextBlock.sessionTitle">
+                                <Setter Property="Margin" Value="0,0,34,0"/>
                             </Style>
                         </ListBox.Styles>
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="history:AgentSessionSummary">
 
-                                <Grid RowDefinitions="Auto,Auto"
+                                <Grid Classes="sessionRow"
+                                      RowDefinitions="Auto,Auto"
                                       Margin="4,7">
 
-                                    <TextBlock Text="{Binding Title}"
+                                    <TextBlock Grid.Row="0"
+                                               Classes="sessionTitle"
+                                               Text="{Binding Title}"
                                                Foreground="#E0E7F1"
                                                FontSize="13"
                                                FontWeight="Medium"
                                                TextTrimming="CharacterEllipsis"/>
 
                                     <TextBlock Grid.Row="1"
-                                               Text="{Binding UpdatedAtUtc,
+                                               Text="{Binding UpdatedAtUtc.LocalDateTime,
                                                StringFormat='{}{0:dd.MM.yyyy HH:mm}'}"
                                                Foreground="#8390A2"
                                                FontSize="11"
                                                Margin="0,4,0,0"/>
+
+                                    <Button Grid.Row="0"
+                                            Grid.RowSpan="2"
+                                            Classes="deleteSession navButton"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            Width="28"
+                                            Height="28"
+                                            Padding="6"
+                                            Cursor="Hand"
+                                            ToolTip.Tip="Видалити чат"
+                                            Tag="{Binding}"
+                                            Click="DeleteSession_Click">
+
+                                        <Path Width="16" Height="16"
+                                              Stretch="Uniform"
+                                              Stroke="{Binding $parent[Button].Foreground}"
+                                              StrokeThickness="1.8"
+                                              StrokeLineCap="Round"
+                                              StrokeJoin="Round"
+                                              Data="M3 6h18 M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6 M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2 M10 11v6 M14 11v6"/>
+                                    </Button>
+
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -144,7 +198,7 @@
                         Padding="13"/>
 
                 <!-- Налаштування -->
-                <Border Grid.Row="4"
+                <Border Grid.Row="2"
                         BorderBrush="#38404B"
                         BorderThickness="0,1,0,0"
                         Padding="0,12,0,0"
@@ -160,6 +214,7 @@
                 </Border>
 
             </Grid>
+
         </Border>
 
         <!-- CONTENT -->
@@ -168,5 +223,60 @@
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch"/>
 
+        <!-- Оверлей підтвердження видалення -->
+        <Border x:Name="DeleteOverlay"
+                Grid.ColumnSpan="2"
+                IsVisible="False"
+                Background="#99000000"
+                ZIndex="100"
+                PointerPressed="DeleteOverlay_PointerPressed">
+
+            <Border Width="400"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="#20242C"
+                    BorderBrush="#323944"
+                    BorderThickness="1"
+                    CornerRadius="14"
+                    Padding="22"
+                    BoxShadow="0 12 40 0 #66000000">
+
+                <StackPanel Spacing="18">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Видалити чат?"
+                                   FontSize="17"
+                                   FontWeight="SemiBold"
+                                   Foreground="#EEF2F9"/>
+
+                        <TextBlock x:Name="DeleteTitleText"
+                                   Foreground="#A8C7F0"
+                                   FontSize="13"
+                                   TextTrimming="CharacterEllipsis"/>
+
+                        <TextBlock Text="Усі повідомлення та історію дій буде видалено безповоротно."
+                                   Foreground="#96A2B2"
+                                   TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                Spacing="10">
+
+                        <Button x:Name="CancelDeleteButton"
+                                Content="Скасувати"
+                                Padding="16,8"
+                                CornerRadius="6"
+                                Click="CancelDelete_Click"/>
+
+                        <Button Classes="danger"
+                                Content="Видалити"
+                                Padding="16,8"
+                                CornerRadius="6"
+                                Click="ConfirmDelete_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
     </Grid>
+
 </Window>
