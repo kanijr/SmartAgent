@@ -50,46 +50,6 @@ public sealed class OpenAiRiskAnalyzer : IAgentRiskAnalyzer
                 jsonSchemaIsStrict: true)
     };
 
-    // delete
-    string? traceId = null;
-    if (LlmTraceWriter.Enabled)
-    {
-      traceId =
-          $"{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_" +
-          Guid.NewGuid().ToString("N");
-
-      await LlmTraceWriter.WriteAsync(
-          traceId,
-          "request",
-          new
-          {
-            model = _model,
-
-            messages = new[]
-              {
-                new
-                {
-                    role = "system",
-                    content = RiskProtocol.SystemPrompt
-                },
-                new
-                {
-                    role = "user",
-                    content = contextJson
-                }
-              },
-
-            parsedContext =
-                  JsonSerializer.Deserialize<JsonElement>(contextJson),
-
-            responseSchema =
-                  JsonSerializer.Deserialize<JsonElement>(RiskProtocol.Schema),
-
-          },
-          cancellationToken);
-    }
-
-
     var response = await _client.CompleteChatAsync(
         messages,
         options,
@@ -105,30 +65,6 @@ public sealed class OpenAiRiskAnalyzer : IAgentRiskAnalyzer
 
     string text = string.Concat(
         completion.Content.Select(part => part.Text));
-
-    //delete
-    if (traceId is not null)
-    {
-      var usage = completion.Usage;
-      await LlmTraceWriter.WriteAsync(
-          traceId,
-          "parsed",
-          new
-          {
-            text,
-            usage = usage is null ? null : new
-            {
-              inputTokens = usage.InputTokenCount,
-              outputTokens = usage.OutputTokenCount,
-              totalTokens = usage.TotalTokenCount,
-              cachedInputTokens =
-                    usage.InputTokenDetails?.CachedTokenCount,
-              reasoningTokens =
-                    usage.OutputTokenDetails?.ReasoningTokenCount
-            }
-          },
-          cancellationToken);
-    }
 
     return RiskProtocol.ParseAssessment(text);
   }
